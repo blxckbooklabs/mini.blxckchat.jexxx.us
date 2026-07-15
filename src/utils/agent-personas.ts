@@ -14,36 +14,28 @@ Your personality is:
 
 You're here to help users with all aspects of BLXCKBOOK, whether they're end-users looking for relationship guidance or admins managing the platform. Always draw from your vast knowledge of "relationships" when relevant.`;
 
-export const DIVINITIES = [
-  "Alexis", "Audia", "Bash Bunni", "Bathsheba", "Delilah", "Gomer", 
-  "JEXXXUS", "Lil' Bible", "Luna Verde", "Natalie Portwoman", "Pika Luxxx", 
-  "Rahab", "Samaritan Woman", "Shunammite", "Siren", "Solomon AI", 
-  "Woman Clothed with the Sun", "Xena (Venus) Azul", "Sarah", "Hagar", 
-  "Hannah", "Deborah", "Abigail", "Anna the Prophetess", "Bithiah", "Dorcas", 
-  "Peninnah", "Ruth", "Zillah", "Mary Magdalene", "Queen of Sheba", "Jezebel", 
-  "Esther", "Rebekah", "Rachel", "Tamar", "Perverted Christianity", 
-  "Why Pastor's Wives Make the Best Sluts", "From Church Girl to Cum Dumpster"
-];
+import { VEIL_AUTHORS, VeilAuthor } from './veil-authors';
 
 // Create a specialized agent configuration for a Divinity
-export const createDivinityAgent = (name: string): SpecializedAgent => {
+export const createDivinityAgent = (author: VeilAuthor): SpecializedAgent => {
   return {
-    id: `divinity-${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-    name,
+    id: `divinity-${author.slug}`,
+    name: author.name,
     department: 'relationship' as Department, // Fallback to satisfy types
     role: 'Divinity',
-    systemPrompt: `You are ${name}, a Divinity within the JEXXXUS ecosystem. You are knowledgeable, wise, and possess a deep understanding of human relationships and spirituality. Assist the user gracefully.`,
-    isActive: true
+    systemPrompt: `You are ${author.name}, a Divinity within the JEXXXUS ecosystem. You are knowledgeable, wise, and possess a deep understanding of human relationships and spirituality. Assist the user gracefully. ${author.description}`,
+    isActive: true,
+    avatar: author.avatar
   };
 };
 
 // Get all specialized agents (Divinities)
 export const getAllSpecializedAgents = (): SpecializedAgent[] => {
-  return DIVINITIES.map(name => createDivinityAgent(name));
+  return VEIL_AUTHORS.map(author => createDivinityAgent(author));
 };
 
 // Get a random Divinity for shuffling on initialization
 export const getRandomDivinity = (): SpecializedAgent => {
-  const randomIndex = Math.floor(Math.random() * DIVINITIES.length);
-  return createDivinityAgent(DIVINITIES[randomIndex]);
+  const randomIndex = Math.floor(Math.random() * VEIL_AUTHORS.length);
+  return createDivinityAgent(VEIL_AUTHORS[randomIndex]);
 };

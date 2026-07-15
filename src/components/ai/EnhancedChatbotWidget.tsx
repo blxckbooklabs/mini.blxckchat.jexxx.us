@@ -6,6 +6,7 @@ import { ChatCircleIcon } from './ChatCircleIcon';
 import { AgentAvatar } from './AgentAvatar';
 import { EnhancedAgentSelector } from './EnhancedAgentSelector';
 import { useAuth, SignInButton } from '@clerk/nextjs';
+import { motion, AnimatePresence } from 'framer-motion';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -29,6 +30,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
     conversations,
     selectConversation,
     deleteConversation,
+    renameConversation,
     saveCurrentConversation
   } = useAgent();
 
@@ -90,6 +92,15 @@ export const EnhancedChatbotWidget: React.FC = () => {
     }
   };
 
+  // Handle conversation rename
+  const handleRenameConversation = (conversationId: string, currentTitle: string) => {
+    const newTitle = window.prompt('Enter new name for the conversation:', currentTitle);
+    if (newTitle && newTitle.trim()) {
+      renameConversation(conversationId, newTitle.trim());
+    }
+    setShowConversationMenu(null);
+  };
+
   // Save current conversation
   const handleSaveConversation = async () => {
     await saveCurrentConversation();
@@ -100,41 +111,50 @@ export const EnhancedChatbotWidget: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [currentConversation?.messages]);
 
-  // Render the closed widget (just the icon)
-  if (!isOpen) {
-    return (
-      <div 
-        className="fixed bottom-6 right-6 z-[120] cursor-pointer animate-fade-in"
-        onClick={toggleChatWidget}
-      >
-        <div className="bg-pink-500 text-white rounded-full p-4 shadow-lg hover:bg-pink-600 transition-colors">
-          <ChatCircleIcon className="w-6 h-6" />
-        </div>
-      </div>
-    );
-  }
-
   // Get current agent details
   const currentAgent = getCurrentAgent();
   const agentName = currentAgent?.name || 'AI Agent';
   const agentAvatar = currentAgent?.avatar;
 
-  // Render the open chat widget
   return (
-    <div className="fixed bottom-6 right-6 z-[120] flex flex-col bg-white rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] animate-slide-up overflow-hidden border border-border/20">
-      {/* Header */}
-      <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center">
-        <div className="flex items-center cursor-pointer" onClick={() => setShowAgentSelector(true)}>
-          <AgentAvatar 
-            src={agentAvatar}
-            name={agentName}
-            size="sm"
-          />
-          <h3 className="font-semibold ml-2">{agentName}</h3>
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+    <>
+      <AnimatePresence>
+        {!isOpen ? (
+          <motion.div 
+            key="chat-icon"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-6 right-6 z-[120] cursor-pointer"
+            onClick={toggleChatWidget}
+          >
+            <div className="bg-pink-500 text-white rounded-full p-4 shadow-lg hover:bg-pink-600 transition-colors">
+              <ChatCircleIcon className="w-6 h-6" />
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div 
+            key="chat-widget"
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-6 right-6 z-[120] flex flex-col bg-white rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] overflow-hidden border border-border/20"
+          >
+            {/* Header */}
+            <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center">
+              <div className="flex items-center cursor-pointer" onClick={() => setShowAgentSelector(true)}>
+                <AgentAvatar 
+                  src={agentAvatar}
+                  name={agentName}
+                  size="sm"
+                />
+                <h3 className="font-semibold ml-2">{agentName}</h3>
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
         <div className="flex items-center space-x-2">
           <button
             onClick={createNewConversation}
@@ -143,15 +163,6 @@ export const EnhancedChatbotWidget: React.FC = () => {
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
-            </svg>
-          </button>
-          <button
-            onClick={handleSaveConversation}
-            className="p-2 rounded-full hover:bg-primary-dark transition-colors"
-            title="Save conversation"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h1a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h1v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z" />
             </svg>
           </button>
           <button
@@ -184,7 +195,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
           </p>
           <SignInButton mode="modal" forceRedirectUrl="https://blxckchat.jexxx.us/chat">
             <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
-              Sign In
+              Sign Up / Sign In
             </button>
           </SignInButton>
         </div>
@@ -221,6 +232,12 @@ export const EnhancedChatbotWidget: React.FC = () => {
                   <div className="absolute top-8 left-0 z-10 bg-white rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border">
                     <button 
                       className="px-3 py-2 hover:bg-gray-100 w-full text-left text-sm"
+                      onClick={() => handleRenameConversation(conv.id, conv.title)}
+                    >
+                      Rename
+                    </button>
+                    <button 
+                      className="px-3 py-2 hover:bg-gray-100 w-full text-left text-sm text-red-500"
                       onClick={() => handleDeleteConversation(conv.id)}
                     >
                       Delete
@@ -305,6 +322,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
           </form>
         </>
       )}
-    </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 };

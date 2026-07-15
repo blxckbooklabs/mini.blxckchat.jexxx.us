@@ -59,6 +59,7 @@ const AgentContext = createContext<AgentContextType>({
   // New persistence actions
   loadUserConversations: async () => { },
   deleteConversation: async () => { },
+  renameConversation: () => { },
   saveCurrentConversation: async () => { },
 
   // Analytics actions
@@ -163,7 +164,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Create a default conversation
-  const createDefaultConversation = (): AgentConversation => {
+  const createDefaultConversation = (agentName: string = 'Solomon'): AgentConversation => {
     const now = new Date().toISOString();
     return {
       id: uuidv4(),
@@ -171,7 +172,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       messages: [
         {
           id: uuidv4(),
-          content: 'Hello! I am Solomon, your AI assistant for BLXCKBOOK. How can I help you today?',
+          content: `Hello! I am ${agentName}, your AI companion for BLXCKBOOK. How can I help you today?`,
           role: 'assistant',
           timestamp: now
         }
@@ -182,8 +183,23 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Create a new conversation
-  const createNewConversation = async (): Promise<string> => {
-    const newConversation = createDefaultConversation();
+  const createNewConversation = async (agentName?: string): Promise<string> => {
+    // Determine the name to use for the greeting
+    let resolvedName = agentName;
+    if (!resolvedName) {
+      if (!activeAgent || activeAgent === 'solomon') {
+        resolvedName = solomon.name;
+      } else {
+        const specialized = specializedAgents.find(a => a.id === activeAgent);
+        if (specialized) {
+          resolvedName = specialized.name;
+        } else {
+          resolvedName = 'Solomon';
+        }
+      }
+    }
+    
+    const newConversation = createDefaultConversation(resolvedName);
     setConversations(prev => [...prev, newConversation]);
     setCurrentConversation(newConversation);
 
@@ -253,6 +269,22 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             preferredDivinity: agentId
           }
         }).catch(console.error);
+      }
+      
+      // Try to find the most recent conversation with this agent
+      // We look at the metadata of the assistant messages to determine the agent
+      const recentConv = conversations.find(conv => 
+        conv.messages.some(msg => 
+          msg.role === 'assistant' && msg.metadata?.agent === agentId
+        )
+      );
+      
+      if (recentConv) {
+        setCurrentConversation(recentConv);
+      } else {
+        // Create a new conversation for this agent
+        const specialized = specializedAgents.find(a => a.id === agentId);
+        createNewConversation(specialized?.name);
       }
     }
 
@@ -796,6 +828,19 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  // NEW METHOD: Rename a conversation
+  const renameConversation = (conversationId: string, newTitle: string) => {
+    setConversations(prev => prev.map(c => 
+      c.id === conversationId ? { ...c, title: newTitle } : c
+    ));
+    if (currentConversation?.id === conversationId) {
+      setCurrentConversation(prev => prev ? { ...prev, title: newTitle } : null);
+    }
+    
+    // Optionally trigger a save to backend here if we want immediate persistence
+    // But since it's local state, it will be saved next time they chat or manually save
+  };
+
   // NEW METHOD: Save current conversation
   const saveCurrentConversation = async (): Promise<void> => {
     if (!currentConversation) return;
@@ -913,6 +958,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // New persistence actions
     loadUserConversations,
     deleteConversation,
+    renameConversation,
     saveCurrentConversation,
 
     // Analytics actions

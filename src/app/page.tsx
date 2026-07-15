@@ -1,8 +1,24 @@
 import { EnhancedChatbotWidget } from '@/components/ai/EnhancedChatbotWidget';
+import { UserButton } from '@clerk/nextjs';
+import { CrtOverlay } from '@/components/crt-overlay';
+import { ShootingStars } from '@/components/decorations/shooting-stars';
+import { StarBackground } from '@/components/decorations/star-background';
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-transparent relative">
+    <main className="min-h-screen bg-transparent relative overflow-hidden">
+      <div className="vhs-rainbow-strip fixed top-0 z-50" />
+      <CrtOverlay />
+      
+      <div className="absolute inset-0 bg-black z-[-2]">
+        <StarBackground />
+        <ShootingStars />
+      </div>
+
+      <div className="fixed top-6 right-6 z-50">
+        <UserButton />
+      </div>
+
       {/* Blank page as requested, only the widget */}
       <EnhancedChatbotWidget />
     </main>

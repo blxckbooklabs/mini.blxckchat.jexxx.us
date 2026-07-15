@@ -100,6 +100,7 @@ export interface AgentActions {
   // New persistence actions
   loadUserConversations: (userId: string) => Promise<void>;
   deleteConversation: (conversationId: string) => Promise<void>;
+  renameConversation: (conversationId: string, newTitle: string) => void;
   saveCurrentConversation: () => Promise<void>;
   
   // Analytics actions
