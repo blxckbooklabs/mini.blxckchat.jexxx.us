@@ -1,0 +1,99 @@
+"use client";
+import React from 'react';
+import { AgentMessage } from '../../types/ai-agent';
+import { AgentAvatar } from './AgentAvatar';
+import ReactMarkdown from 'react-markdown';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import remarkGfm from 'remark-gfm';
+
+interface MessageBubbleProps {
+  message: AgentMessage;
+  agentName: string;
+  agentAvatar?: string;
+  isTyping?: boolean;
+}
+
+export const MessageBubble: React.FC<MessageBubbleProps> = ({ 
+  message, 
+  agentName, 
+  agentAvatar,
+  isTyping = false 
+}) => {
+  const isUser = message.role === 'user';
+  
+  return (
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`max-w-[80%] flex ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+        {!isUser && (
+          <div className="mr-2 flex-shrink-0">
+            <AgentAvatar 
+              src={agentAvatar}
+              name={agentName}
+              size="sm"
+            />
+          </div>
+        )}
+        <div className={`rounded-2xl p-3 ${
+          isUser ? 'bg-primary text-white' : 'bg-gray-100 text-gray-800'
+        }`}>
+          {!isUser && (
+            <div className="font-semibold text-xs text-gray-600 mb-1">
+              {agentName}
+            </div>
+          )}
+          
+          {isTyping ? (
+            <div className="flex items-center space-x-2">
+              <div className="typing-indicator">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+          ) : (
+            <div className="message-content">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  code({node, className, children, ...props}: any) {
+                    const match = /language-(\w+)/.exec(className || '');
+                    const isInline = !(match && 
+                      typeof children === 'string' && 
+                      children.includes('\n'));
+                    
+                    return !isInline && match ? (
+                      <SyntaxHighlighter
+                        style={vscDarkPlus}
+                        language={match[1]}
+                        PreTag="div"
+                        {...props}
+                      >
+                        {String(children).replace(/\n$/, '')}
+                      </SyntaxHighlighter>
+                    ) : (
+                      <code className={`${className} bg-gray-200 px-1 py-0.5 rounded`} {...props}>
+                        {children}
+                      </code>
+                    )
+                  }
+                }}
+              >
+                {message.content}
+              </ReactMarkdown>
+            </div>
+          )}
+          
+          <div className="text-xs opacity-70 mt-1 text-right">
+            {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </div>
+        </div>
+        {isUser && (
+          <div className="ml-2 flex-shrink-0">
+            <AgentAvatar name="You" size="sm" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
