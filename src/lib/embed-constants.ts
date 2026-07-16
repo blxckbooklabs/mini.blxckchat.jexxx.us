@@ -3,12 +3,14 @@ export const MINI_EMBED_PANEL_WIDTH_PX = 384;
 /** Panel height: h-[32rem] = 512px */
 export const MINI_EMBED_PANEL_HEIGHT_PX = 512;
 
-/** Shadow/border breathing room around the panel */
-export const MINI_EMBED_FRAME_PAD = 48;
+/** Extra room on the left for shadow, border, and host-page edge inset */
+export const MINI_EMBED_FRAME_PAD_X = 96;
+/** Room above the panel for shadow */
+export const MINI_EMBED_FRAME_PAD_Y = 48;
 
 export const MINI_EMBED_OPEN_SIZE = {
-  width: MINI_EMBED_PANEL_WIDTH_PX + MINI_EMBED_FRAME_PAD,
-  height: MINI_EMBED_PANEL_HEIGHT_PX + MINI_EMBED_FRAME_PAD,
+  width: MINI_EMBED_PANEL_WIDTH_PX + MINI_EMBED_FRAME_PAD_X,
+  height: MINI_EMBED_PANEL_HEIGHT_PX + MINI_EMBED_FRAME_PAD_Y,
 } as const;
 
 /** Bubble (p-4 circle + icon) + shadow */
@@ -16,3 +18,6 @@ export const MINI_EMBED_CLOSED_SIZE = {
   width: 80,
   height: 80,
 } as const;
+
+/** Host iframe anchor — matches parent tailwind bottom-6 right-6 */
+export const MINI_EMBED_HOST_INSET_PX = 24;

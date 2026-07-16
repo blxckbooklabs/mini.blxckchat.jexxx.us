@@ -198,7 +198,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={panelMotion.animate}
             exit={panelMotion.exit}
             transition={{ duration: 0.2 }}
-            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 ${
+            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 max-w-full ${
               isEmbed
                 ? 'h-[min(32rem,100%)] max-h-full'
                 : 'h-[32rem] max-h-[calc(100vh-4rem)]'
