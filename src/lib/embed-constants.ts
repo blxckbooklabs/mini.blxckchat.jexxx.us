@@ -1,9 +1,9 @@
-/** w-96 (384px) + shadow/border pad */
-export const MINI_EMBED_PANEL_WIDTH = 400;
+/** w-96 (384px) + border/shadow pad */
+export const MINI_EMBED_PANEL_WIDTH = 416;
 /** h-[32rem] (512px) + shadow pad */
-export const MINI_EMBED_PANEL_HEIGHT = 528;
+export const MINI_EMBED_PANEL_HEIGHT = 560;
 
-/** Collapsed bubble (p-4 circle + w-6 icon) + pad */
+/** Collapsed bubble footprint (unused when parent uses fixed open size) */
 export const MINI_EMBED_BUBBLE_WIDTH = 72;
 export const MINI_EMBED_BUBBLE_HEIGHT = 72;
 

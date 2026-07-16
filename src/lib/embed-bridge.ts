@@ -17,20 +17,6 @@ export type EmbedResizeMessage = {
   height: number;
 };
 
-function resolveParentOrigin(): string {
-  try {
-    if (document.referrer) {
-      const origin = new URL(document.referrer).origin;
-      if ((EMBED_PARENT_ORIGINS as readonly string[]).includes(origin)) {
-        return origin;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return '*';
-}
-
 export function postEmbedDimensions(width: number, height: number): void {
   if (typeof window === 'undefined' || window.parent === window) return;
   const message: EmbedResizeMessage = {
@@ -39,5 +25,6 @@ export function postEmbedDimensions(width: number, height: number): void {
     width,
     height,
   };
-  window.parent.postMessage(message, resolveParentOrigin());
+  // Always '*' — www vs apex parent origins silently drop targeted postMessages.
+  window.parent.postMessage(message, '*');
 }
