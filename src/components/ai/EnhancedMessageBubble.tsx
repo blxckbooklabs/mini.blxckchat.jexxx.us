@@ -35,10 +35,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </div>
         )}
         <div className={`rounded-2xl p-3 ${
-          isUser ? 'bg-primary text-white' : 'bg-gray-100 text-gray-800'
+          isUser ? 'bg-primary text-white' : 'bg-muted/60 dark:bg-zinc-800/80 text-foreground dark:text-zinc-100 border border-border/10'
         }`}>
           {!isUser && (
-            <div className="font-semibold text-xs text-gray-600 mb-1">
+            <div className="font-semibold text-xs text-muted-foreground mb-1">
               {agentName}
             </div>
           )}
@@ -72,7 +72,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                         {String(children).replace(/\n$/, '')}
                       </SyntaxHighlighter>
                     ) : (
-                      <code className={`${className} bg-gray-200 px-1 py-0.5 rounded`} {...props}>
+                      <code className={`${className} bg-muted px-1 py-0.5 rounded text-foreground border border-border/10`} {...props}>
                         {children}
                       </code>
                     )

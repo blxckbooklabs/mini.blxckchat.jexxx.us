@@ -178,13 +178,28 @@ export const EnhancedChatbotWidget: React.FC = () => {
       </div>
 
       {/* Agent Selector Modal */}
-      {showAgentSelector && (
-        <div className="fixed inset-0 bg-black bg-opacity-30 z-50 flex items-center justify-center animate-fade-in">
-          <div className="relative">
-            <EnhancedAgentSelector onClose={() => setShowAgentSelector(false)} />
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {showAgentSelector && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center backdrop-blur-sm"
+            onClick={() => setShowAgentSelector(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 15, opacity: 0 }}
+              transition={{ type: "spring", duration: 0.3 }}
+              className="relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <EnhancedAgentSelector onClose={() => setShowAgentSelector(false)} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {!isSignedIn ? (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
@@ -207,10 +222,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
               <div key={conv.id} className="relative">
                 <button
                   onClick={() => selectConversation(conv.id)}
-                  className={`px-3 py-1 rounded-full text-sm whitespace-nowrap flex items-center ${
+                  className={`px-3 py-1 rounded-full text-sm whitespace-nowrap flex items-center border border-border/30 ${
                     currentConversation?.id === conv.id
-                      ? 'bg-pink-500 text-white'
-                      : 'bg-gray-100 hover:bg-gray-200'
+                      ? 'bg-pink-500 text-white border-transparent'
+                      : 'bg-muted hover:bg-muted/80 text-foreground'
                   }`}
                 >
                   {conv.title}
@@ -231,13 +246,13 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 {showConversationMenu === conv.id && (
                   <div className="absolute top-8 left-0 z-10 bg-card text-foreground rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border border-border/40">
                     <button 
-                      className="px-3 py-2 hover:bg-gray-100 w-full text-left text-sm"
+                      className="px-3 py-2 hover:bg-muted w-full text-left text-sm text-foreground"
                       onClick={() => handleRenameConversation(conv.id, conv.title)}
                     >
                       Rename
                     </button>
                     <button 
-                      className="px-3 py-2 hover:bg-gray-100 w-full text-left text-sm text-red-500"
+                      className="px-3 py-2 hover:bg-muted w-full text-left text-sm text-red-500"
                       onClick={() => handleDeleteConversation(conv.id)}
                     >
                       Delete

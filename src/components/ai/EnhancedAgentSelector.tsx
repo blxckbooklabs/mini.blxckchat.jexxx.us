@@ -52,17 +52,17 @@ export const EnhancedAgentSelector: React.FC<EnhancedAgentSelectorProps> = ({ on
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-xl border border-gray-200 w-72 max-h-[70vh] overflow-hidden flex flex-col animate-fade-in">
-      <div className="p-4 border-b bg-gray-50">
-        <h3 className="font-bold text-lg">Select an AI Agent</h3>
-        <p className="text-sm text-gray-500">Choose which AI agent you want to chat with</p>
+    <div className="bg-card text-foreground rounded-lg shadow-xl border border-border/30 w-72 max-h-[70vh] overflow-hidden flex flex-col animate-fade-in">
+      <div className="p-4 border-b border-border/30 bg-muted/30">
+        <h3 className="font-bold text-lg text-foreground">Select an AI Agent</h3>
+        <p className="text-sm text-muted-foreground">Choose which AI agent you want to chat with</p>
       </div>
 
       <div className="overflow-y-auto flex-grow">
         {/* Department groups */}
         {Object.entries(agentsByDepartment).map(([department, agents]) => (
-          <div key={department} className="p-2 border-b">
-            <h4 className="text-xs font-semibold uppercase text-gray-500 px-2 py-1">{department}</h4>
+          <div key={department} className="p-2 border-b border-border/30">
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground px-2 py-1">{department}</h4>
             
             {agents.map(agent => (
               <button
@@ -71,7 +71,7 @@ export const EnhancedAgentSelector: React.FC<EnhancedAgentSelectorProps> = ({ on
                 className={`w-full flex items-center p-3 rounded-lg transition-colors ${
                   activeAgent === agent.id 
                     ? 'bg-primary/10 border border-primary/30' 
-                    : 'hover:bg-gray-100'
+                    : 'hover:bg-muted'
                 }`}
               >
                 <AgentAvatar
@@ -80,8 +80,8 @@ export const EnhancedAgentSelector: React.FC<EnhancedAgentSelectorProps> = ({ on
                   size="md"
                 />
                 <div className="ml-3 text-left">
-                  <div className="font-medium">{agent.name}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="font-medium text-foreground">{agent.name}</div>
+                  <div className="text-xs text-muted-foreground">
                     {agent.role}
                   </div>
                 </div>
@@ -98,10 +98,10 @@ export const EnhancedAgentSelector: React.FC<EnhancedAgentSelectorProps> = ({ on
         ))}
       </div>
 
-      <div className="p-3 border-t bg-gray-50">
+      <div className="p-3 border-t border-border/30 bg-muted/30">
         <button
           onClick={onClose}
-          className="w-full py-2 px-4 bg-gray-200 hover:bg-gray-300 rounded-lg transition-colors"
+          className="w-full py-2 px-4 bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-colors border border-border/30"
         >
           Cancel
         </button>

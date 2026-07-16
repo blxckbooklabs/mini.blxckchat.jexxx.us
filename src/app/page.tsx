@@ -11,9 +11,11 @@ export default function Home() {
       <div className="vhs-rainbow-strip fixed top-0 z-50" />
       <CrtOverlay />
       
-      <div className="absolute inset-0 bg-black z-[-2]">
-        <StarBackground />
-        <ShootingStars />
+      <div className="absolute inset-0 bg-white dark:bg-[#0a0a0a] transition-colors duration-300 z-[-2]">
+        <div className="opacity-0 dark:opacity-100 transition-opacity duration-300 absolute inset-0">
+          <StarBackground />
+          <ShootingStars />
+        </div>
       </div>
 
       <div className="fixed top-6 right-6 z-50 flex items-center space-x-4">
