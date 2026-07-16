@@ -238,7 +238,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
     <div
       className={
         isEmbed
-          ? 'absolute inset-0 z-[120] flex flex-col items-end justify-end overflow-visible'
+          ? `absolute inset-0 z-[120] flex flex-col overflow-visible ${isOpen ? 'items-end justify-end' : 'items-center justify-center'}`
           : 'contents'
       }
     >
