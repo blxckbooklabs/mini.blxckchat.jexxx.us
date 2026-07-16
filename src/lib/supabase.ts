@@ -29,10 +29,10 @@ if (!isDevelopment && (!supabaseUrl || !supabaseAnonKey)) {
 }
 
 /**
- * Create and configure the Supabase client
- * This function centralizes all Supabase client creation logic
+ * Create and configure the Supabase client for the `api` schema (BLXCKBOOK vault tables).
+ * This function centralizes all Supabase client creation logic for the api schema.
  */
-const createSupabaseClient = (): SupabaseClient => {
+const createApiSupabaseClient = (): SupabaseClient => {
   if (shouldUseMockClient) {
     console.warn("Using mock Supabase client for development");
     return createMockSupabaseClient() as unknown as SupabaseClient;
@@ -65,8 +65,54 @@ const createSupabaseClient = (): SupabaseClient => {
   }
 };
 
-// Create the Supabase client instance
-export const supabase = createSupabaseClient();
+/**
+ * Create and configure the Supabase client for the `public` schema (NXT tables: vessels, contact_events, etc.).
+ * Mirrors CLI's dual-schema pattern for ecosystem-wide consistency.
+ */
+const createNxtSupabaseClient = (): SupabaseClient => {
+  if (shouldUseMockClient) {
+    console.warn("Using mock Supabase client for NXT (development)");
+    return createMockSupabaseClient() as unknown as SupabaseClient;
+  } else if (!supabaseUrl || !supabaseAnonKey) {
+    console.error("Cannot create NXT Supabase client: Missing Keys.");
+    return createMockSupabaseClient() as unknown as SupabaseClient;
+  } else {
+    console.log("Using real Supabase client (public schema)");
+    return createClient(supabaseUrl, supabaseAnonKey, {
+      db: {
+        schema: 'public'
+      },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+      realtime: {
+        params: {
+          eventsPerSecond: 10,
+        }
+      },
+      accessToken: async () => (await window.Clerk?.session?.getToken()) ?? null,
+    }) as unknown as SupabaseClient;
+  }
+};
+
+// Create the Supabase client instances (dual-schema pattern matching CLI's createEcosystemClient())
+export const supabase = createApiSupabaseClient();
+export const supabaseNxt = createNxtSupabaseClient();
+
+/**
+ * Return both schema-specific clients at once for ecosystem-wide operations.
+ * Mirrors CLI's createEcosystemClient() for parity.
+ */
+export function createDualSchemaClients(): {
+  api: SupabaseClient;
+  nxt: SupabaseClient;
+} {
+  return {
+    api: supabase,
+    nxt: supabaseNxt,
+  };
+}
 
 /**
  * Create an OpenAI client for embeddings and completions

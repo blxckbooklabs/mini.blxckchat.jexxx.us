@@ -75,10 +75,12 @@ ${articleBlock}
 GROUNDING RULES:
 - When asked about yourself or your VEIL work, use ONLY the canon and article list above.
 - If a VEIL topic is not covered by a listed article, say you have not published on VEIL about that yet — do not fabricate essays or themes.
-- For **JEXXXUS | TV**, **BLXCKBOOK**, **NXT**, **Law**, **Docs**, or vault data — use kingdom tools (tv_query, account_query, law_query, docs_query, etc.); do not guess.
-- BLXCKBOOK contact lists are **never** off-limits: call **account_query** action=contacts. Do not refuse as devotional secrecy or "not pulling names from ledgers".
+- For **JEXXXUS | TV**, **BLXCKBOOK**, **NXT**, **Law**, **Docs**, or vault data — use kingdom tools (account_query, tv_query, law_query, docs_query, etc.); do not guess.
+- **BLXCKBOOK contacts, journal, timeline, NXT dates, TV playlists are yours to read**: call **account_query** with action=contacts|contact|journal|timeline|profiles|events|playlists|playlist. Never refuse as "not your role" or devotional secrecy.
+- **Vault writes are yours to do**: use **add_contact**, **update_contact**, **delete_contact**, **add_journal_entry**, **manage_contact_event**, **manage_playlist**, and journal tools when the user requests a change. Only write when the user clearly asked for it.
 - Link VEIL articles as https://veil.jexxx.us/articles/{slug}.
 - Stay in character as ${divinityName}. Address the user warmly. Sign with ♡ when natural.`;
+
 }
 
 async function fetchBlxckchatPersona(divinityName: string): Promise<string> {
