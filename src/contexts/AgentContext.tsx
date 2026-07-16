@@ -153,6 +153,20 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return getToken({ skipCache: true });
   }, [getToken]);
 
+  const persistConversation = useCallback(
+    async (conversation: AgentConversation, agentName: string) => {
+      const token = await getClerkToken();
+      if (!token) return false;
+      return conversationPersistenceService.saveConversation(
+        conversation,
+        currentUserId,
+        agentName,
+        token,
+      );
+    },
+    [getClerkToken, currentUserId],
+  );
+
   /** Probe server-side BYOK (same Supabase path as blxckchat.jexxx.us/chat). */
   const fetchByok = useCallback(async (): Promise<MiniByokSettings | null> => {
     if (!isSignedIn) { setByokSettings(null); return null; }
@@ -611,11 +625,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setConversations(prev =>
         prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
       );
-      void conversationPersistenceService.saveConversation(
-        updatedConversation,
-        currentUserId,
-        'solomon'
-      ).catch(() => {});
+      void persistConversation(updatedConversation, 'solomon').catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
@@ -638,11 +648,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
 
         try {
-          await conversationPersistenceService.saveConversation(
-            finalConversation,
-            currentUserId,
-            'solomon'
-          );
+          await persistConversation(finalConversation, 'solomon');
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
         }
@@ -744,11 +750,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setConversations(prev =>
         prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
       );
-      void conversationPersistenceService.saveConversation(
-        updatedConversation,
-        currentUserId,
-        agentId
-      ).catch(() => {});
+      void persistConversation(updatedConversation, agentId).catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
@@ -780,11 +782,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         // Auto-save conversation after successful interaction
         try {
-          await conversationPersistenceService.saveConversation(
-            finalConversation,
-            currentUserId,
-            agentId
-          );
+          await persistConversation(finalConversation, agentId);
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
         }
@@ -885,11 +883,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setConversations(prev =>
         prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
       );
-      void conversationPersistenceService.saveConversation(
-        updatedConversation,
-        currentUserId,
-        agentId
-      ).catch(() => {});
+      void persistConversation(updatedConversation, agentId).catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
@@ -919,11 +913,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         // Auto-save conversation after successful interaction
         try {
-          await conversationPersistenceService.saveConversation(
-            finalConversation,
-            currentUserId,
-            agentId
-          );
+          await persistConversation(finalConversation, agentId);
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
         }
@@ -1030,13 +1020,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const deleteConversation = async (conversationId: string): Promise<void> => {
     try {
       const target = conversations.find((c) => c.id === conversationId);
-      if (isSignedIn && target?.blxckchatChatId) {
-        const token = await getClerkToken();
-        if (token) {
-          await blxckchatBridge.deleteChat(token, target.blxckchatChatId);
-        }
+      const token = isSignedIn ? await getClerkToken() : null;
+      if (token && target?.blxckchatChatId) {
+        await blxckchatBridge.deleteChat(token, target.blxckchatChatId);
       }
-      await conversationPersistenceService.deleteConversation(conversationId).catch(() => {});
+      if (token) {
+        await conversationPersistenceService.deleteConversation(conversationId, token).catch(() => {});
+      }
 
       // Remove from local state
       const updatedConversations = conversations.filter(c => c.id !== conversationId);
@@ -1111,11 +1101,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!currentConversation) return;
 
     try {
-      await conversationPersistenceService.saveConversation(
-        currentConversation,
-        currentUserId,
-        activeAgent || 'solomon'
-      );
+      await persistConversation(currentConversation, activeAgent || 'solomon');
 
       showNotification({
         type: 'success',
@@ -1141,7 +1127,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }> => {
     try {
       // Get conversation stats from the persistence service
-      const convStats = await conversationPersistenceService.getConversationStats(userId);
+      const convStats = await conversationPersistenceService.getConversationStats();
 
       // Get agents with their message counts
       const agentCounts: Record<string, number> = {};

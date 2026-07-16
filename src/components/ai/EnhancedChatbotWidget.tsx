@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAgent } from '../../contexts/AgentContext';
 import { ChatCircleIcon } from './ChatCircleIcon';
@@ -58,8 +58,24 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
-  // Ref for auto-scrolling chat
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  /** Per-conversation scrollTop — survives collapse/expand (panel unmounts in AnimatePresence). */
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const prevMessageCountRef = useRef(0);
+
+  const conversationId = currentConversation?.id;
+
+  const saveScrollPosition = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (el && conversationId) {
+      scrollPositionsRef.current[conversationId] = el.scrollTop;
+    }
+  }, [conversationId]);
+
+  const handleMessagesScroll = useCallback(() => {
+    saveScrollPosition();
+  }, [saveScrollPosition]);
 
   // Handle sending a message
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -134,10 +150,45 @@ export const EnhancedChatbotWidget: React.FC = () => {
     setTimeout(() => { void refreshByok(); }, 3000);
   };
 
-  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentConversation?.messages]);
+    if (!isOpen) saveScrollPosition();
+  }, [isOpen, saveScrollPosition]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const el = messagesContainerRef.current;
+    if (!el || !conversationId) return;
+
+    const saved = scrollPositionsRef.current[conversationId];
+    if (saved !== undefined) {
+      el.scrollTop = saved;
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [isOpen, conversationId]);
+
+  useEffect(() => {
+    if (!isOpen || !currentConversation?.messages) return;
+    const el = messagesContainerRef.current;
+    const count = currentConversation.messages.length;
+    const prev = prevMessageCountRef.current;
+    prevMessageCountRef.current = count;
+    if (count <= prev) return;
+
+    const wasNearBottom = el
+      ? el.scrollHeight - el.scrollTop - el.clientHeight < 100
+      : true;
+
+    if (wasNearBottom || prev === 0) {
+      requestAnimationFrame(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      });
+    }
+  }, [currentConversation?.messages, isOpen]);
+
+  useEffect(() => {
+    prevMessageCountRef.current = 0;
+  }, [conversationId]);
 
   const currentAgent = getCurrentAgent();
   const agentName = currentAgent?.name || 'AI Agent';
@@ -382,7 +433,11 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 </div>
 
                 {/* Chat Messages */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+                <div
+                  ref={messagesContainerRef}
+                  onScroll={handleMessagesScroll}
+                  className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0"
+                >
                   {currentConversation?.messages.map(msg => (
                     <React.Suspense
                       key={msg.id}
