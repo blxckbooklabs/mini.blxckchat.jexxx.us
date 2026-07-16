@@ -7,7 +7,7 @@ This repository serves as a lightweight, clean, and styled mini-chat representat
 
 ### Empire hosts (as-built)
 
-`jexxx.us`, `blxckbook.jexxx.us`, `dxsh.blxckbook.jexxx.us`, `nxt.jexxx.us`, `dxsh.nxt.jexxx.us`, `music.jexxx.us`, `docs.jexxx.us`, `law.jexxx.us`, `veil.jexxx.us`, `tv.jexxx.us`
+`jexxx.us`, `blxckbook.jexxx.us`, `dxsh.blxckbook.jexxx.us`, `nxt.jexxx.us`, `dxsh.nxt.jexxx.us`, `music.jexxx.us`, `docs.jexxx.us`, `law.jexxx.us`, `veil.jexxx.us`, `tv.jexxx.us`, `cli.jexxx.us`
 
 Host integration templates: `templates/host-embed/` (copy `blxckchat-mini-embed-host.ts` + `BlxckchatMiniEmbed.*.tsx`). Vault docs: `jexxx.us-obsidian/BLXCKCHAT/08-mini/Embed Replication Guide.md`.
 

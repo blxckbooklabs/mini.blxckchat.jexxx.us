@@ -12,7 +12,7 @@ import {
   type PanelState,
   CLOSED_SIZE,
   clampOpenSize,
-  hostAuthRedirect,
+  clerkEmbedModalOptions,
   parseResizeMessage,
   shellRadiusClass,
 } from "./blxckchat-mini-embed-host";
@@ -48,11 +48,11 @@ export function BlxckchatMiniEmbed() {
       if (!msg || msg.type !== EMBED_MESSAGE_TYPE) return;
 
       if (msg.action === "auth") {
-        const href = hostAuthRedirect().redirectUrl;
+        const authOpts = clerkEmbedModalOptions();
         if (msg.mode === "sign-up") {
-          void openSignUp({ redirectUrl: href, signUpForceRedirectUrl: href });
+          void openSignUp(authOpts);
         } else {
-          void openSignIn({ redirectUrl: href, signInForceRedirectUrl: href });
+          void openSignIn(authOpts);
         }
         return;
       }

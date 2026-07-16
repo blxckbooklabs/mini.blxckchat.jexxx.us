@@ -115,3 +115,11 @@ export function hostAuthRedirect() {
     afterSignUpUrl: href,
   };
 }
+
+/** Clerk modal options — works with @clerk/nextjs, @clerk/react, and @clerk/clerk-react. */
+export function clerkEmbedModalOptions(): { fallbackRedirectUrl: string } {
+  return {
+    fallbackRedirectUrl:
+      typeof window !== "undefined" ? window.location.href : "/",
+  };
+}
