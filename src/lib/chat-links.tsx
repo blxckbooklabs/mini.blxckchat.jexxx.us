@@ -19,12 +19,16 @@ function shouldOpenInNewTab(href: string): boolean {
 }
 
 function linkTextFromChildren(children: React.ReactNode): string {
-  if (typeof children === "string") return children;
-  if (Array.isArray(children)) return children.map(linkTextFromChildren).join("");
-  if (React.isValidElement(children) && children.props?.children) {
+  if (typeof children === "string" || typeof children === "number") {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.map(linkTextFromChildren).join("");
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
     return linkTextFromChildren(children.props.children);
   }
-  return String(children ?? "");
+  return "";
 }
 
 export function ChatMarkdownLink({
