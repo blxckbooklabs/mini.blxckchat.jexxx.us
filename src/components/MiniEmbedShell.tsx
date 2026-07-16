@@ -14,7 +14,7 @@ export function MiniEmbedShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="mini-embed-root pointer-events-none min-h-screen w-full">
+    <div className="mini-embed-root pointer-events-none w-full overflow-visible">
       <div className="mini-embed-interactive pointer-events-auto">{children}</div>
     </div>
   );

@@ -1,10 +1,16 @@
 @import "tailwindcss";
 
-/* iframe embed — transparent pass-through outside the widget */
+/* iframe embed — transparent; no forced full-viewport height (prevents parent iframe flicker) */
 html.mini-embed,
 html.mini-embed body {
   background: transparent !important;
   overflow: hidden;
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+html.mini-embed body {
+  margin: 0;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));

@@ -9,6 +9,8 @@ import { EnhancedAgentSelector } from './EnhancedAgentSelector';
 import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
+import { useEmbedResize } from '../../hooks/useEmbedResize';
+import type { EmbedPhase } from '../../lib/embed-bridge';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -143,6 +145,13 @@ export const EnhancedChatbotWidget: React.FC = () => {
       (conv) => (conv.agentId || 'solomon') === activeAgentId,
     ),
   );
+
+  const embedPhase: EmbedPhase = showAgentSelector
+    ? 'modal'
+    : isOpen
+      ? 'open'
+      : 'closed';
+  useEmbedResize(embedPhase);
 
   return (
     <>
