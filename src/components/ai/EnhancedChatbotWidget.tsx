@@ -264,11 +264,11 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={panelMotion.animate}
             exit={panelMotion.exit}
             transition={{ duration: 0.2 }}
-            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 max-w-full ${
+            className={`${dockClass} flex flex-col bg-card text-foreground shadow-xl overflow-hidden border border-border/20 ${
               isEmbed
-                ? 'h-[min(32rem,100%)] max-h-full'
-                : 'h-[32rem] max-h-[calc(100vh-4rem)]'
-            } overflow-hidden border border-border/20`}
+                ? 'h-full w-full max-h-full max-w-full rounded-lg sm:rounded-xl'
+                : 'w-96 max-w-[calc(100vw-2rem)] h-[min(32rem,calc(100dvh-5rem))] max-h-[calc(100dvh-5rem)] rounded-lg'
+            }`}
           >
             {/* Header */}
             <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center flex-shrink-0">

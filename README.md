@@ -3,7 +3,13 @@
 Standalone, reusable chat widget for the **JEXXXUS Ecosystem**.
 
 ## Purpose
-This repository serves as a lightweight, clean, and styled mini-chat representation of **BLXCKCHAT**. It features a floating chat widget that can be embedded into other JEXXXUS web properties.
+This repository serves as a lightweight, clean, and styled mini-chat representation of **BLXCKCHAT**. It features a floating chat widget that can be embedded into other JEXXXUS web properties via `https://mini.blxckchat.jexxx.us/embed` (responsive mobile / tablet / desktop).
+
+### Empire hosts (as-built)
+
+`jexxx.us`, `blxckbook.jexxx.us`, `dxsh.blxckbook.jexxx.us`, `nxt.jexxx.us`, `dxsh.nxt.jexxx.us`, `music.jexxx.us`, `docs.jexxx.us`, `law.jexxx.us`, `veil.jexxx.us`, `tv.jexxx.us`
+
+Host integration templates: `templates/host-embed/` (copy `blxckchat-mini-embed-host.ts` + `BlxckchatMiniEmbed.*.tsx`). Vault docs: `jexxx.us-obsidian/BLXCKCHAT/08-mini/Embed Replication Guide.md`.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (Turbopack) & React 19
