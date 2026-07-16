@@ -6,7 +6,7 @@ import { useAgent } from '../../contexts/AgentContext';
 import { ChatCircleIcon } from './ChatCircleIcon';
 import { AgentAvatar } from './AgentAvatar';
 import { EnhancedAgentSelector } from './EnhancedAgentSelector';
-import { useAuth, useUser, SignUpButton } from '@clerk/nextjs';
+import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
 
@@ -248,11 +248,11 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 <p className="text-muted-foreground text-sm max-w-[250px]">
                   Log in to chat with Divinities and explore the JEXXXUS ecosystem.
                 </p>
-                <SignUpButton mode="modal">
+                <SignInButton mode="modal">
                   <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
-                    Sign Up / Sign In
+                    Sign In / Sign Up
                   </button>
-                </SignUpButton>
+                </SignInButton>
               </div>
             ) : (
               <>
