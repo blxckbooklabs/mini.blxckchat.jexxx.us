@@ -382,6 +382,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('Failed to track message sent:', error);
       }
 
+      setConversations(prev =>
+        prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
+      );
+      void conversationPersistenceService.saveConversation(
+        updatedConversation,
+        currentUserId,
+        'solomon'
+      ).catch(() => {});
+
       // Get BYOK settings fetched from BLXCKCHAT
       if (!byokSettings?.apiKey) {
         setIsLoading(false);
@@ -520,6 +529,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch (error) {
         console.error('Failed to track specialized message sent:', error);
       }
+
+      setConversations(prev =>
+        prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
+      );
+      void conversationPersistenceService.saveConversation(
+        updatedConversation,
+        currentUserId,
+        agentId
+      ).catch(() => {});
 
       // Get BYOK settings fetched from BLXCKCHAT
       if (!byokSettings?.apiKey) {
@@ -671,6 +689,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch (error) {
         console.error('Failed to track dating profile message sent:', error);
       }
+
+      setConversations(prev =>
+        prev.map(c => c.id === updatedConversation.id ? updatedConversation : c)
+      );
+      void conversationPersistenceService.saveConversation(
+        updatedConversation,
+        currentUserId,
+        agentId
+      ).catch(() => {});
 
       // Get BYOK settings fetched from BLXCKCHAT
       if (!byokSettings?.apiKey) {
@@ -966,17 +993,17 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // Initialize agents when the component mounts
   useEffect(() => {
     initializeAgents();
-
-    // Load user's conversations if they exist
-    if (currentUserId) {
-      loadUserConversations(currentUserId).catch(error => {
-        console.error('Failed to load conversations during initialization:', error);
-      });
-    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps;
+
+  useEffect(() => {
+    if (!userId) return;
+    loadUserConversations(userId).catch(error => {
+      console.error('Failed to load conversations for signed-in user:', error);
+    });
+    void fetchByok();
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps;
 
   // Context value
   const value: AgentContextType = {
