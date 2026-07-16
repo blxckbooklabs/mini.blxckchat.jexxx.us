@@ -8,6 +8,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { EnhancedAgentSelector } from './EnhancedAgentSelector';
 import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
+import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -132,8 +133,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const agentName = currentAgent?.name || 'AI Agent';
   const agentAvatar = currentAgent?.avatar;
   const activeAgentId = activeAgent || 'solomon';
-  const agentConversations = conversations.filter(
-    (conv) => (conv.agentId || 'solomon') === activeAgentId,
+  const agentConversations = sortConversationsByRecent(
+    conversations.filter(
+      (conv) => (conv.agentId || 'solomon') === activeAgentId,
+    ),
   );
 
   return (

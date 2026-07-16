@@ -13,7 +13,10 @@ import {
 } from '../types/ai-agent';
 import { v4 as uuidv4 } from 'uuid';
 import type { AIProvider } from '../services/SolomonAIService';
-import { blxckchatBridge } from '../services/BlxckchatBridgeService';
+import {
+  blxckchatBridge,
+  sortConversationsByRecent,
+} from '../services/BlxckchatBridgeService';
 import { completeViaBlxckchat, fetchMiniStatus } from '../services/MiniBlxckchatApi';
 import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
@@ -366,7 +369,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    setConversations((prev) => [...prev, synced]);
+    setConversations((prev) =>
+      sortConversationsByRecent([synced, ...prev.filter((c) => c.id !== synced.id)]),
+    );
     setCurrentConversation(synced);
 
     try {
@@ -439,17 +444,19 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }).catch(console.error);
       }
       
-      const specialized = specializedAgents.find((a) => a.id === agentId);
-      const agentName =
-        agentId === 'solomon' ? solomon.name : specialized?.name ?? 'AI Agent';
-
-      if (userId) {
-        void loadUserConversations(userId, { selectConversation: false }).then(() => {
+      // Signed-in: useEffect([userId, activeAgent]) loads this Divinity's BLXCKCHAT project chats.
+      if (!userId) {
+        const agentConvs = sortConversationsByRecent(
+          conversations.filter((c) => (c.agentId || 'solomon') === agentId),
+        );
+        if (agentConvs.length > 0) {
+          setCurrentConversation(agentConvs[0]);
+        } else {
+          const specialized = specializedAgents.find((a) => a.id === agentId);
+          const agentName =
+            agentId === 'solomon' ? solomon.name : specialized?.name ?? 'AI Agent';
           void createNewConversation(agentName);
-        });
-      } else {
-        setConversations([]);
-        void createNewConversation(agentName);
+        }
       }
     }
 
@@ -935,11 +942,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Load conversations from BLXCKCHAT project folder for the active Divinity
-  const loadUserConversations = async (
-    _userId: string,
-    options?: { selectConversation?: boolean },
-  ): Promise<void> => {
-    const selectConv = options?.selectConversation !== false;
+  const loadUserConversations = async (_userId: string): Promise<void> => {
     setIsLoading(true);
     try {
       const ctx = getActiveAgentContext();
@@ -958,15 +961,14 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       if (userConversations.length > 0) {
-        setConversations(userConversations);
-        if (selectConv) setCurrentConversation(userConversations[0]);
-      } else if (selectConv) {
+        const sorted = sortConversationsByRecent(userConversations);
+        setConversations(sorted);
+        setCurrentConversation(sorted[0]);
+      } else {
         const greeting = createDefaultConversation(ctx.name);
         greeting.agentId = ctx.id;
         setConversations([greeting]);
         setCurrentConversation(greeting);
-      } else {
-        setConversations([]);
       }
 
       try {

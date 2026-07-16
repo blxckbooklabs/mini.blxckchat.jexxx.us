@@ -59,6 +59,17 @@ function toBlxckchatMessages(messages: AgentMessage[]): BlxckchatMessage[] {
   }));
 }
 
+/** Most recently updated first (matches full BLXCKCHAT chat sidebar order). */
+export function sortConversationsByRecent(
+  convos: AgentConversation[],
+): AgentConversation[] {
+  return [...convos].sort((a, b) => {
+    const db = new Date(b.updatedAt ?? b.createdAt ?? 0).getTime();
+    const da = new Date(a.updatedAt ?? a.createdAt ?? 0).getTime();
+    return db - da;
+  });
+}
+
 function chatToConversation(chat: BlxckchatChat, projectId: string, agentId: string): AgentConversation {
   return {
     id: chat.id,
@@ -130,13 +141,10 @@ export class BlxckchatBridgeService {
       chats = await res.json();
     }
 
-    return (chats ?? [])
-      .sort((a, b) => {
-        const da = new Date(a.updated_at ?? 0).getTime();
-        const db = new Date(b.updated_at ?? 0).getTime();
-        return db - da;
-      })
-      .map((c) => chatToConversation(c, project.id, agentId));
+    const conversations = (chats ?? []).map((c) =>
+      chatToConversation(c, project.id, agentId),
+    );
+    return sortConversationsByRecent(conversations);
   }
 
   async createChat(
