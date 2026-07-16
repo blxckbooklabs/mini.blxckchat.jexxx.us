@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* iframe embed — transparent pass-through outside the widget */
+html.mini-embed,
+html.mini-embed body {
+  background: transparent !important;
+  overflow: hidden;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
