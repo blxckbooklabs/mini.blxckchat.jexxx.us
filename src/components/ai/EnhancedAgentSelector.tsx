@@ -62,7 +62,9 @@ export const EnhancedAgentSelector: React.FC<EnhancedAgentSelectorProps> = ({ on
         {/* Department groups */}
         {Object.entries(agentsByDepartment).map(([department, agents]) => (
           <div key={department} className="p-2 border-b border-border/30">
-            <h4 className="text-xs font-semibold uppercase text-muted-foreground px-2 py-1">{department}</h4>
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground px-2 py-1 tracking-wide">
+              {department === 'relationship' ? 'Divinities' : department}
+            </h4>
             
             {agents.map(agent => (
               <button

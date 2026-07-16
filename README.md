@@ -17,8 +17,13 @@ This repository serves as a lightweight, clean, and styled mini-chat representat
 ### Environment Variables
 Create a `.env.local` file in the root of the directory:
 ```env
+# Must match blxckchat.jexxx.us production Clerk app (pk_live_… / sk_live_…)
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
 CLERK_SECRET_KEY=your_clerk_secret_key
+# Satellite mode (required for mini.blxckchat.jexxx.us cross-domain auth)
+NEXT_PUBLIC_CLERK_IS_SATELLITE=true
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=https://blxckchat.jexxx.us/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=https://blxckchat.jexxx.us/sign-up
 ```
 
 ### Installation

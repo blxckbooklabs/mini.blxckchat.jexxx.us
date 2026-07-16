@@ -244,45 +244,69 @@ export const EnhancedChatbotWidget: React.FC = () => {
             ) : (
               <>
                 {/* Conversation Tab Bar — overflow-x-auto but no overflow-y clip so dropdowns escape */}
-                <div className="border-b border-border/20 px-2 pt-2 flex items-center gap-1 overflow-x-auto flex-shrink-0" style={{ overflowY: 'visible' }}>
-                  {conversations.map(conv => (
-                    <div key={conv.id} className="flex items-center gap-0.5 flex-shrink-0">
-                      {renamingId === conv.id ? (
-                        <input
-                          autoFocus
-                          value={renameValue}
-                          onChange={e => setRenameValue(e.target.value)}
-                          onBlur={() => handleCommitRename(conv.id)}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter') handleCommitRename(conv.id);
-                            if (e.key === 'Escape') setRenamingId(null);
-                          }}
-                          className="px-3 py-1 rounded-full text-sm bg-pink-500 text-white outline-none w-32 mb-1"
-                        />
-                      ) : (
+                <div className="border-b border-border/20 flex-shrink-0">
+                  <div className="px-2 pt-2 flex items-center gap-1 overflow-x-auto" style={{ overflowY: 'visible' }}>
+                    {conversations.map(conv => (
+                      <div key={conv.id} className="group flex items-center gap-0.5 flex-shrink-0">
+                        {renamingId === conv.id ? (
+                          <motion.div
+                            initial={{ scale: 0.92, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="mb-1"
+                          >
+                            <input
+                              autoFocus
+                              value={renameValue}
+                              onChange={e => setRenameValue(e.target.value)}
+                              onBlur={() => void handleCommitRename(conv.id)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') void handleCommitRename(conv.id);
+                                if (e.key === 'Escape') setRenamingId(null);
+                              }}
+                              placeholder="Chat name…"
+                              className="px-3 py-1.5 rounded-full text-sm bg-pink-500 text-white outline-none ring-2 ring-pink-300 w-36 shadow-sm"
+                            />
+                          </motion.div>
+                        ) : (
+                          <button
+                            onClick={() => selectConversation(conv.id)}
+                            onDoubleClick={() => handleStartRename(conv.id, conv.title)}
+                            title="Double-click to rename"
+                            className={`group/tab relative px-3 py-1 mb-1 rounded-full text-sm whitespace-nowrap border transition-all duration-200 ${
+                              currentConversation?.id === conv.id
+                                ? 'bg-pink-500 text-white border-transparent shadow-sm'
+                                : 'bg-muted hover:bg-pink-500/10 text-foreground border-border/30 hover:border-pink-400/50'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1">
+                              {conv.title}
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-3 w-3 opacity-0 group-hover/tab:opacity-70 transition-opacity"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                                aria-hidden
+                              >
+                                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                              </svg>
+                            </span>
+                          </button>
+                        )}
                         <button
-                          onClick={() => selectConversation(conv.id)}
-                          className={`px-3 py-1 mb-1 rounded-full text-sm whitespace-nowrap border transition-colors ${
-                            currentConversation?.id === conv.id
-                              ? 'bg-pink-500 text-white border-transparent'
-                              : 'bg-muted hover:bg-muted/80 text-foreground border-border/30'
-                          }`}
+                          className="mb-1 p-1 rounded-full hover:bg-pink-500/15 text-muted-foreground hover:text-pink-500 flex-shrink-0 transition-all opacity-70 group-hover:opacity-100"
+                          title="Rename or delete conversation"
+                          onMouseDown={e => handleOpenMenu(e, conv.id)}
                         >
-                          {conv.title}
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
+                          </svg>
                         </button>
-                      )}
-                      {/* Three-dot button — portal anchored so it escapes overflow */}
-                      <button
-                        className="mb-1 p-1 rounded-full hover:bg-muted text-muted-foreground flex-shrink-0 transition-colors"
-                        title="Rename or delete"
-                        onMouseDown={e => handleOpenMenu(e, conv.id)}
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="px-3 pb-1.5 text-[10px] text-muted-foreground/80">
+                    Double-click a tab or use ⋯ to rename
+                  </p>
                 </div>
 
                 {/* Chat Messages */}

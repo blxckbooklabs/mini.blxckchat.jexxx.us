@@ -77,9 +77,11 @@ export class BlxckchatBridgeService {
   async fetchProjects(token: string): Promise<BlxckchatProject[]> {
     const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
       headers: authHeaders(token),
+      mode: 'cors',
     });
     if (!res.ok) {
-      console.error('[Mini] fetchProjects failed:', res.status);
+      const detail = await res.text().catch(() => '');
+      console.error('[Mini] fetchProjects failed:', res.status, detail);
       return [];
     }
     return res.json();
@@ -99,10 +101,12 @@ export class BlxckchatBridgeService {
     const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
       method: 'POST',
       headers: authHeaders(token),
+      mode: 'cors',
       body: JSON.stringify({ title: agentName, custom_instructions: customInstructions }),
     });
     if (!res.ok) {
-      console.error('[Mini] createProject failed:', res.status);
+      const detail = await res.text().catch(() => '');
+      console.error('[Mini] createProject failed:', res.status, detail);
       return null;
     }
     return res.json();
@@ -121,7 +125,7 @@ export class BlxckchatBridgeService {
     if (!chats) {
       const res = await fetch(
         `${BLXCKCHAT_API}/api/chats?projectId=${encodeURIComponent(project.id)}`,
-        { headers: authHeaders(token) },
+        { headers: authHeaders(token), mode: 'cors' },
       );
       if (!res.ok) return [];
       chats = await res.json();
@@ -146,6 +150,7 @@ export class BlxckchatBridgeService {
     const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
       method: 'POST',
       headers: authHeaders(token),
+      mode: 'cors',
       body: JSON.stringify({
         projectId,
         title,
@@ -168,6 +173,7 @@ export class BlxckchatBridgeService {
     const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
       method: 'PUT',
       headers: authHeaders(token),
+      mode: 'cors',
       body: JSON.stringify({
         id: conversation.blxckchatChatId,
         title: conversation.title,

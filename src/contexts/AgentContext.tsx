@@ -12,9 +12,12 @@ import {
   Gender
 } from '../types/ai-agent';
 import { v4 as uuidv4 } from 'uuid';
-import { solomonAIService, type AIProvider } from '../services/SolomonAIService';
+import type { AIProvider } from '../services/SolomonAIService';
 import { blxckchatBridge } from '../services/BlxckchatBridgeService';
-import { resolveByokFromSettings } from '../lib/byok-resolve';
+import { completeViaBlxckchat, fetchMiniStatus } from '../services/MiniBlxckchatApi';
+
+const BYOK_SETUP_MESSAGE =
+  "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.";
 import { conversationPersistenceService } from '../services/ConversationPersistenceService';
 import { agentAnalyticsService } from '../services/AgentAnalyticsService';
 import { SOLOMON_SYSTEM_PROMPT, getAllSpecializedAgents, getRandomDivinity } from '../utils/agent-personas';
@@ -114,42 +117,45 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return getToken({ skipCache: true });
   }, [getToken]);
 
-  // Fetch BYOK settings from BLXCKCHAT using Clerk Bearer token (works cross-subdomain)
+  /** Probe server-side BYOK (same Supabase path as blxckchat.jexxx.us/chat). */
   const fetchByok = useCallback(async (): Promise<MiniByokSettings | null> => {
     if (!isSignedIn) { setByokSettings(null); return null; }
     try {
       const token = await getClerkToken();
       if (!token) {
-        console.warn('[Mini] BYOK fetch: no Clerk token');
-        return null;
-      }
-      const res = await fetch('https://blxckchat.jexxx.us/api/user-settings', {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        console.warn('[Mini] BYOK fetch failed:', res.status);
-        return null;
-      }
-      const data = await res.json();
-      const resolved = resolveByokFromSettings(data.settings);
-      if (!resolved) {
-        console.warn('[Mini] BYOK fetch: no configured provider in settings');
+        console.warn('[Mini] BYOK status: no Clerk token');
         setByokSettings(null);
         return null;
       }
-      const next = {
-        activeProvider: resolved.activeProvider,
-        apiKey: resolved.apiKey,
-        model: resolved.model,
+      const status = await fetchMiniStatus(token);
+      if (!status?.byokConfigured) {
+        setByokSettings(null);
+        return null;
+      }
+      const next: MiniByokSettings = {
+        activeProvider: (status.activeProvider ?? 'grok') as AIProvider,
+        apiKey: 'server-side',
+        model: status.model ?? 'grok-2',
       };
       setByokSettings(next);
       return next;
     } catch (e) {
-      console.error('[Mini] Failed to fetch BLXCKCHAT BYOK settings:', e);
+      console.error('[Mini] BYOK status probe failed:', e);
+      setByokSettings(null);
       return null;
     }
   }, [isSignedIn, getClerkToken]);
+
+  const runServerCompletion = async (
+    messages: AgentMessage[],
+    systemPrompt: string,
+  ): Promise<string> => {
+    const token = await getClerkToken();
+    if (!token) {
+      throw new Error('NOT_AUTHENTICATED');
+    }
+    return completeViaBlxckchat(token, messages, systemPrompt);
+  };
 
   const getActiveAgentContext = useCallback(() => {
     if (!activeAgent || activeAgent === 'solomon') {
@@ -474,32 +480,11 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ).catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
-      const liveByok = (await fetchByok()) ?? byokSettings;
-      if (!liveByok || (!liveByok.apiKey && liveByok.activeProvider !== 'kingdom')) {
-        setIsLoading(false);
-        const errorMsg: AgentMessage = {
-          id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
-          role: 'assistant',
-          timestamp: new Date().toISOString()
-        };
-        const errorConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, errorMsg],
-          updatedAt: new Date().toISOString()
-        };
-        setCurrentConversation(errorConversation);
-        setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
-        void syncConversationToBlxckchat(errorConversation);
-        return;
-      }
-
       try {
-        const responseContent = await solomonAIService.getCompletion(updatedConversation.messages, {
-          apiKey: liveByok.apiKey,
-          provider: liveByok.activeProvider,
-          model: liveByok.model,
-        });
+        const responseContent = await runServerCompletion(
+          updatedConversation.messages,
+          solomon.systemPrompt,
+        );
 
         const assistantMessage: AgentMessage = {
           id: uuidv4(),
@@ -547,6 +532,32 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
+        const errMsg = apiError instanceof Error ? apiError.message : '';
+        if (
+          errMsg.includes('BYOK') ||
+          errMsg.includes('API key') ||
+          errMsg.includes('NOT_AUTHENTICATED') ||
+          errMsg.includes('Unauthorized')
+        ) {
+          setIsLoading(false);
+          const errorMsg: AgentMessage = {
+            id: uuidv4(),
+            content: BYOK_SETUP_MESSAGE,
+            role: 'assistant',
+            timestamp: new Date().toISOString(),
+          };
+          const errorConversation = {
+            ...updatedConversation,
+            messages: [...updatedConversation.messages, errorMsg],
+            updatedAt: new Date().toISOString(),
+          };
+          setCurrentConversation(errorConversation);
+          setConversations((prev) =>
+            prev.map((c) => (c.id === errorConversation.id ? errorConversation : c)),
+          );
+          void syncConversationToBlxckchat(errorConversation);
+          return;
+        }
         console.error('Error calling AI service:', apiError);
         throw apiError;
       }
@@ -623,35 +634,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ).catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
-      const liveByok = (await fetchByok()) ?? byokSettings;
-      if (!liveByok?.apiKey && liveByok?.activeProvider !== 'kingdom') {
-        setIsLoading(false);
-        const errorMsg: AgentMessage = {
-          id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
-          role: 'assistant',
-          timestamp: new Date().toISOString()
-        };
-        const errorConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, errorMsg],
-          updatedAt: new Date().toISOString()
-        };
-        setCurrentConversation(errorConversation);
-        setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
-        void syncConversationToBlxckchat(errorConversation);
-        return;
-      }
-
       try {
-        const responseContent = await solomonAIService.getSpecializedCompletion(
+        const responseContent = await runServerCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
-          {
-            apiKey: liveByok!.apiKey,
-            provider: liveByok!.activeProvider,
-            model: liveByok!.model,
-          }
         );
 
         const assistantMessage: AgentMessage = {
@@ -709,6 +695,32 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
+        const errMsg = apiError instanceof Error ? apiError.message : '';
+        if (
+          errMsg.includes('BYOK') ||
+          errMsg.includes('API key') ||
+          errMsg.includes('NOT_AUTHENTICATED') ||
+          errMsg.includes('Unauthorized')
+        ) {
+          setIsLoading(false);
+          const errorMsg: AgentMessage = {
+            id: uuidv4(),
+            content: BYOK_SETUP_MESSAGE,
+            role: 'assistant',
+            timestamp: new Date().toISOString(),
+          };
+          const errorConversation = {
+            ...updatedConversation,
+            messages: [...updatedConversation.messages, errorMsg],
+            updatedAt: new Date().toISOString(),
+          };
+          setCurrentConversation(errorConversation);
+          setConversations((prev) =>
+            prev.map((c) => (c.id === errorConversation.id ? errorConversation : c)),
+          );
+          void syncConversationToBlxckchat(errorConversation);
+          return;
+        }
         console.error('Error calling AI service:', apiError);
         throw apiError;
       }
@@ -784,35 +796,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ).catch(() => {});
       void syncConversationToBlxckchat(updatedConversation);
 
-      const liveByokDating = (await fetchByok()) ?? byokSettings;
-      if (!liveByokDating?.apiKey && liveByokDating?.activeProvider !== 'kingdom') {
-        setIsLoading(false);
-        const errorMsg: AgentMessage = {
-          id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
-          role: 'assistant',
-          timestamp: new Date().toISOString()
-        };
-        const errorConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, errorMsg],
-          updatedAt: new Date().toISOString()
-        };
-        setCurrentConversation(errorConversation);
-        setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
-        void syncConversationToBlxckchat(errorConversation);
-        return;
-      }
-
       try {
-        const responseContent = await solomonAIService.getDatingProfileCompletion(
+        const responseContent = await runServerCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
-          {
-            apiKey: liveByokDating!.apiKey,
-            provider: liveByokDating!.activeProvider,
-            model: liveByokDating!.model,
-          }
         );
 
         const assistantMessage: AgentMessage = {
@@ -869,6 +856,32 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
+        const errMsg = apiError instanceof Error ? apiError.message : '';
+        if (
+          errMsg.includes('BYOK') ||
+          errMsg.includes('API key') ||
+          errMsg.includes('NOT_AUTHENTICATED') ||
+          errMsg.includes('Unauthorized')
+        ) {
+          setIsLoading(false);
+          const errorMsg: AgentMessage = {
+            id: uuidv4(),
+            content: BYOK_SETUP_MESSAGE,
+            role: 'assistant',
+            timestamp: new Date().toISOString(),
+          };
+          const errorConversation = {
+            ...updatedConversation,
+            messages: [...updatedConversation.messages, errorMsg],
+            updatedAt: new Date().toISOString(),
+          };
+          setCurrentConversation(errorConversation);
+          setConversations((prev) =>
+            prev.map((c) => (c.id === errorConversation.id ? errorConversation : c)),
+          );
+          void syncConversationToBlxckchat(errorConversation);
+          return;
+        }
         console.error('Error calling AI service:', apiError);
         throw apiError;
       }
