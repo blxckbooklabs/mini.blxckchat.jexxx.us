@@ -1,5 +1,6 @@
 "use client";
 import React from 'react';
+import { useUser } from '@clerk/nextjs';
 import { AgentMessage } from '../../types/ai-agent';
 import { AgentAvatar } from './AgentAvatar';
 import ReactMarkdown from 'react-markdown';
@@ -20,8 +21,17 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   agentAvatar,
   isTyping = false 
 }) => {
+  const { user } = useUser();
   const isUser = message.role === 'user';
-  
+
+  // Build user display info from Clerk
+  const userImageUrl = user?.imageUrl ?? undefined;
+  const userDisplayName =
+    user?.fullName ??
+    (user?.firstName ? `${user.firstName} ${user.lastName ?? ''}`.trim() : null) ??
+    user?.username ??
+    'You';
+
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[80%] flex ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -90,7 +100,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         </div>
         {isUser && (
           <div className="ml-2 flex-shrink-0">
-            <AgentAvatar name="You" size="sm" />
+            {/* Use Clerk profile photo if available, else initials from real name */}
+            <AgentAvatar
+              src={userImageUrl}
+              name={userDisplayName}
+              size="sm"
+            />
           </div>
         )}
       </div>

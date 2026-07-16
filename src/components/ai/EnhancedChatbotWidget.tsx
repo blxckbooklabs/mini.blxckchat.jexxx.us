@@ -5,7 +5,7 @@ import { useAgent } from '../../contexts/AgentContext';
 import { ChatCircleIcon } from './ChatCircleIcon';
 import { AgentAvatar } from './AgentAvatar';
 import { EnhancedAgentSelector } from './EnhancedAgentSelector';
-import { useAuth, SignInButton } from '@clerk/nextjs';
+import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Import the enhanced message bubble component
@@ -35,11 +35,15 @@ export const EnhancedChatbotWidget: React.FC = () => {
   } = useAgent();
 
   const { isSignedIn } = useAuth();
+  const { user } = useUser();
 
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [showConversationMenu, setShowConversationMenu] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const menuRef = useRef<HTMLDivElement>(null);
   
   // Ref for auto-scrolling chat
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -92,19 +96,34 @@ export const EnhancedChatbotWidget: React.FC = () => {
     }
   };
 
-  // Handle conversation rename
-  const handleRenameConversation = (conversationId: string, currentTitle: string) => {
-    const newTitle = window.prompt('Enter new name for the conversation:', currentTitle);
-    if (newTitle && newTitle.trim()) {
-      renameConversation(conversationId, newTitle.trim());
-    }
+  // Handle conversation rename — starts inline edit mode
+  const handleStartRename = (conversationId: string, currentTitle: string) => {
+    setRenamingId(conversationId);
+    setRenameValue(currentTitle);
     setShowConversationMenu(null);
+  };
+
+  // Commit rename
+  const handleCommitRename = (conversationId: string) => {
+    if (renameValue.trim()) renameConversation(conversationId, renameValue.trim());
+    setRenamingId(null);
   };
 
   // Save current conversation
   const handleSaveConversation = async () => {
     await saveCurrentConversation();
   };
+
+  // Click-outside to dismiss menu
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowConversationMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -217,37 +236,55 @@ export const EnhancedChatbotWidget: React.FC = () => {
       ) : (
         <>
           {/* Conversation Selector */}
-          <div className="border-b p-2 flex space-x-1 overflow-x-auto hide-scrollbar">
+          <div className="border-b p-2 flex space-x-1 overflow-x-auto hide-scrollbar" ref={menuRef}>
             {conversations.map(conv => (
-              <div key={conv.id} className="relative">
-                <button
-                  onClick={() => selectConversation(conv.id)}
-                  className={`px-3 py-1 rounded-full text-sm whitespace-nowrap flex items-center border border-border/30 ${
-                    currentConversation?.id === conv.id
-                      ? 'bg-pink-500 text-white border-transparent'
-                      : 'bg-muted hover:bg-muted/80 text-foreground'
-                  }`}
-                >
-                  {conv.title}
-                  <div 
-                    className="ml-1 p-0.5 hover:bg-pink-600 rounded-full"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleConversationMenu(conv.id);
+              <div key={conv.id} className="relative flex items-center">
+                {/* Conversation select pill */}
+                {renamingId === conv.id ? (
+                  <input
+                    autoFocus
+                    value={renameValue}
+                    onChange={e => setRenameValue(e.target.value)}
+                    onBlur={() => handleCommitRename(conv.id)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') handleCommitRename(conv.id);
+                      if (e.key === 'Escape') setRenamingId(null);
                     }}
+                    className="px-3 py-1 rounded-full text-sm bg-pink-500 text-white border-transparent outline-none w-36"
+                  />
+                ) : (
+                  <button
+                    onClick={() => selectConversation(conv.id)}
+                    className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border border-border/30 ${
+                      currentConversation?.id === conv.id
+                        ? 'bg-pink-500 text-white border-transparent'
+                        : 'bg-muted hover:bg-muted/80 text-foreground'
+                    }`}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                      <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
-                    </svg>
-                  </div>
+                    {conv.title}
+                  </button>
+                )}
+
+                {/* Three-dot CRUD button — sibling to pill, not inside it */}
+                <button
+                  className="ml-0.5 p-1 hover:bg-muted rounded-full flex-shrink-0"
+                  title="Conversation options"
+                  onClick={e => {
+                    e.stopPropagation();
+                    toggleConversationMenu(conv.id);
+                  }}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-muted-foreground" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
+                  </svg>
                 </button>
-                
-                {/* Conversation Menu */}
+
+                {/* Dropdown menu */}
                 {showConversationMenu === conv.id && (
                   <div className="absolute top-8 left-0 z-10 bg-card text-foreground rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border border-border/40">
                     <button 
                       className="px-3 py-2 hover:bg-muted w-full text-left text-sm text-foreground"
-                      onClick={() => handleRenameConversation(conv.id, conv.title)}
+                      onClick={() => handleStartRename(conv.id, conv.title)}
                     >
                       Rename
                     </button>

@@ -1,19 +1,37 @@
 import { AgentMessage } from "../types/ai-agent";
 import { SOLOMON_SYSTEM_PROMPT } from "../utils/agent-personas";
 import { aiResponseCache } from "./AIResponseCacheService";
-import { generateText, tool } from 'ai';
+import { generateText } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
-import { z } from 'zod';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createXai } from '@ai-sdk/xai';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createGroq } from '@ai-sdk/groq';
 
-export type AIProvider = "xai" | "groq";
+// Matches BLXCKCHAT's ByokProviderId
+export type AIProvider =
+  | 'xai'
+  | 'grok'     // alias for xai
+  | 'openai'
+  | 'anthropic'
+  | 'groq'
+  | 'gemini'
+  | 'kimi'     // OpenAI-compatible endpoint
+  | 'openrouter';
+
+export interface CompletionOptions {
+  apiKey: string;
+  provider?: AIProvider;
+  model?: string;
+}
 
 export class SolomonAIService {
-  private model: string;
-  private provider: AIProvider;
+  private defaultModel: string;
+  private defaultProvider: AIProvider;
 
-  constructor(model = 'grok-beta', provider: AIProvider = 'xai') {
-    this.model = model;
-    this.provider = provider;
+  constructor(model = 'grok-2', provider: AIProvider = 'xai') {
+    this.defaultModel = model;
+    this.defaultProvider = provider;
   }
 
   private formatMessages(messages: AgentMessage[]) {
@@ -23,7 +41,31 @@ export class SolomonAIService {
     })) as any[];
   }
 
-  async getCompletion(messages: AgentMessage[], apiKey: string): Promise<string> {
+  /** Build the correct AI SDK model instance for the given provider */
+  private buildModel(provider: AIProvider, apiKey: string, model: string) {
+    const p = (provider === 'grok') ? 'xai' : provider;
+    switch (p) {
+      case 'xai':
+        return createXai({ apiKey })(model);
+      case 'openai':
+        return createOpenAI({ apiKey })(model);
+      case 'anthropic':
+        return createAnthropic({ apiKey })(model);
+      case 'groq':
+        return createGroq({ apiKey })(model);
+      case 'gemini':
+        return createGoogleGenerativeAI({ apiKey })(model);
+      case 'kimi':
+        return createOpenAI({ apiKey, baseURL: 'https://api.moonshot.cn/v1' })(model);
+      case 'openrouter':
+        return createOpenAI({ apiKey, baseURL: 'https://openrouter.ai/api/v1' })(model);
+      default:
+        // Fallback: OpenAI-compatible
+        return createOpenAI({ apiKey })(model);
+    }
+  }
+
+  async getCompletion(messages: AgentMessage[], options: CompletionOptions): Promise<string> {
     const cachedResponse = aiResponseCache.get(messages);
     if (cachedResponse) {
       aiResponseCache.recordHit();
@@ -31,25 +73,23 @@ export class SolomonAIService {
     }
     aiResponseCache.recordMiss();
 
+    const { apiKey, provider = this.defaultProvider, model = this.defaultModel } = options;
+
     if (!apiKey) {
       throw new Error("No API key provided. Please set up your BYOK key in BLXCKCHAT.");
     }
 
     try {
-      const xai = createOpenAI({
-        baseURL: 'https://api.x.ai/v1',
-        apiKey: apiKey,
-      });
-
+      const aiModel = this.buildModel(provider, apiKey, model);
       const { text } = await generateText({
-        model: xai(this.model),
+        model: aiModel,
         messages: this.formatMessages(messages),
       });
 
       aiResponseCache.set(messages, text);
       return text;
     } catch (error) {
-      console.error(`Error calling xAI API via Vercel SDK:`, error);
+      console.error(`Error calling ${provider} API via Vercel SDK:`, error);
       throw error;
     }
   }
@@ -57,7 +97,7 @@ export class SolomonAIService {
   async getSpecializedCompletion(
     messages: AgentMessage[],
     systemPrompt: string,
-    apiKey: string
+    options: CompletionOptions
   ): Promise<string> {
     const systemMessage: AgentMessage = {
       id: 'system-1',
@@ -66,13 +106,13 @@ export class SolomonAIService {
       timestamp: new Date().toISOString()
     };
     const userAndAssistantMessages = messages.filter(msg => msg.role !== 'system');
-    return this.getCompletion([systemMessage, ...userAndAssistantMessages], apiKey);
+    return this.getCompletion([systemMessage, ...userAndAssistantMessages], options);
   }
 
   async getDatingProfileCompletion(
     messages: AgentMessage[],
     datingProfilePrompt: string,
-    apiKey: string
+    options: CompletionOptions
   ): Promise<string> {
     const systemMessage: AgentMessage = {
       id: 'system-dating-1',
@@ -81,7 +121,7 @@ export class SolomonAIService {
       timestamp: new Date().toISOString()
     };
     const userAndAssistantMessages = messages.filter(msg => msg.role !== 'system');
-    return this.getCompletion([systemMessage, ...userAndAssistantMessages], apiKey);
+    return this.getCompletion([systemMessage, ...userAndAssistantMessages], options);
   }
 }
 

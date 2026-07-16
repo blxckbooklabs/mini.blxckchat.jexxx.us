@@ -12,12 +12,19 @@ import {
   Gender
 } from '../types/ai-agent';
 import { v4 as uuidv4 } from 'uuid';
-import { solomonAIService } from '../services/SolomonAIService';
+import { solomonAIService, type AIProvider } from '../services/SolomonAIService';
 import { conversationPersistenceService } from '../services/ConversationPersistenceService';
 import { agentAnalyticsService } from '../services/AgentAnalyticsService';
 import { SOLOMON_SYSTEM_PROMPT, getAllSpecializedAgents, getRandomDivinity } from '../utils/agent-personas';
 import { getAllDatingProfileAgents } from '../utils/dating-personas';
-import { useUser } from '@clerk/nextjs';
+import { useUser, useAuth } from '@clerk/nextjs';
+
+// BYOK settings shape (mirrors BLXCKCHAT's UserByokSettings)
+interface MiniByokSettings {
+  activeProvider: AIProvider;
+  apiKey: string;
+  model: string;
+}
 
 // Context type combining state and actions
 type AgentContextType = AgentState & AgentActions;
@@ -81,6 +88,7 @@ export const useAgent = () => useContext(AgentContext);
 export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Get Clerk user for persistence of preferred Divinity and API key
   const { user } = useUser();
+  const { userId, isSignedIn } = useAuth();
 
   // State initialization
   const [solomon] = useState<SolomonAgent>(defaultSolomonAgent);
@@ -92,8 +100,37 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // For identifying the current user - in a real app, get this from auth context
-  const [currentUserId] = useState<string>('current-user');
+  const [byokSettings, setByokSettings] = useState<MiniByokSettings | null>(null);
+
+  // Real Clerk userId for persistence (falls back to static key for anon)
+  const currentUserId = userId ?? 'current-user';
+
+  // Fetch BYOK settings from BLXCKCHAT (same Clerk session, shared jexxx.us cookies)
+  useEffect(() => {
+    if (!isSignedIn) { setByokSettings(null); return; }
+    const fetchByok = async () => {
+      try {
+        const res = await fetch('https://blxckchat.jexxx.us/api/user-settings', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const settings = data.settings;
+        if (!settings?.activeProvider || !settings?.providersConfig) return;
+        const provCfg = settings.providersConfig[settings.activeProvider];
+        if (!provCfg?.apiKey) return;
+        setByokSettings({
+          activeProvider: settings.activeProvider as AIProvider,
+          apiKey: provCfg.apiKey,
+          model: provCfg.model,
+        });
+      } catch (e) {
+        console.error('[Mini] Failed to fetch BLXCKCHAT BYOK settings:', e);
+      }
+    };
+    void fetchByok();
+  }, [isSignedIn]);
 
   // Add notification helper function
   const showNotification = (notification: { type: string; message: string; duration: number }) => {
@@ -341,11 +378,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('Failed to track message sent:', error);
       }
 
-      // Get the API key from Clerk metadata
-      const apiKey = user?.unsafeMetadata?.grokApiKey as string;
-
-      // Check if we have an API key
-      if (!apiKey) {
+      // Get BYOK settings fetched from BLXCKCHAT
+      if (!byokSettings?.apiKey) {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -364,8 +398,12 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       try {
-        // Call the Vercel AI SDK
-        const responseContent = await solomonAIService.getCompletion(updatedConversation.messages, apiKey);
+        // Call the Vercel AI SDK with active provider/model from BLXCKCHAT BYOK settings
+        const responseContent = await solomonAIService.getCompletion(updatedConversation.messages, {
+          apiKey: byokSettings.apiKey,
+          provider: byokSettings.activeProvider,
+          model: byokSettings.model,
+        });
 
         const assistantMessage: AgentMessage = {
           id: uuidv4(),
@@ -479,11 +517,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('Failed to track specialized message sent:', error);
       }
 
-      // Get the API key from Clerk metadata
-      const apiKey = user?.unsafeMetadata?.grokApiKey as string;
-
-      // Check if we have an API key
-      if (!apiKey) {
+      // Get BYOK settings fetched from BLXCKCHAT
+      if (!byokSettings?.apiKey) {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -502,11 +537,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       try {
-        // Call the Vercel AI SDK with specialized context
+        // Call the Vercel AI SDK with specialized context + active BLXCKCHAT BYOK settings
         const responseContent = await solomonAIService.getSpecializedCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
-          apiKey
+          {
+            apiKey: byokSettings.apiKey,
+            provider: byokSettings.activeProvider,
+            model: byokSettings.model,
+          }
         );
 
         const assistantMessage: AgentMessage = {
@@ -629,11 +668,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('Failed to track dating profile message sent:', error);
       }
 
-      // Get the API key from Clerk metadata
-      const apiKey = user?.unsafeMetadata?.grokApiKey as string;
-
-      // Check if we have an API key
-      if (!apiKey) {
+      // Get BYOK settings fetched from BLXCKCHAT
+      if (!byokSettings?.apiKey) {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -652,11 +688,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       try {
-        // Call the Vercel AI SDK with dating profile context
+        // Call the Vercel AI SDK with dating profile context + BLXCKCHAT BYOK settings
         const responseContent = await solomonAIService.getDatingProfileCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
-          apiKey
+          {
+            apiKey: byokSettings.apiKey,
+            provider: byokSettings.activeProvider,
+            model: byokSettings.model,
+          }
         );
 
         const assistantMessage: AgentMessage = {
