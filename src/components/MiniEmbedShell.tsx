@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-/** Transparent shell sized by parent iframe; widget anchors bottom-right inside. */
+/** Transparent shell clipped by the host page's rounded iframe wrapper. */
 export function MiniEmbedShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.add('mini-embed');
@@ -12,7 +12,7 @@ export function MiniEmbedShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="relative h-full w-full overflow-visible bg-transparent">
+    <div className="relative h-full w-full overflow-hidden bg-transparent [border-radius:inherit]">
       {children}
     </div>
   );
