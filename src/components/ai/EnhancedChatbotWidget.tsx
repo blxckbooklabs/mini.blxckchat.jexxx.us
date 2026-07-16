@@ -12,7 +12,8 @@ import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
 import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
 import { MINI_EMBED_OPEN_SIZE } from '../../lib/embed-constants';
-import { postEmbedDimensions } from '../../lib/embed-bridge';
+import { postEmbedAuthRequest, postEmbedDimensions } from '../../lib/embed-bridge';
+import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -150,6 +151,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const isEmbed = useEmbedMode();
   useEmbedSizeReporter(isEmbed, isOpen);
+  useEmbedAuthSync(isEmbed);
 
   const dockClass = isEmbed
     ? 'relative z-[120]'
@@ -295,11 +297,21 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 <p className="text-muted-foreground text-sm max-w-[250px]">
                   Log in to chat with Divinities and explore the JEXXXUS ecosystem.
                 </p>
-                <SignInButton mode="modal">
-                  <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
+                {isEmbed ? (
+                  <button
+                    type="button"
+                    onClick={() => postEmbedAuthRequest('sign-in')}
+                    className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors"
+                  >
                     Sign In / Sign Up
                   </button>
-                </SignInButton>
+                ) : (
+                  <SignInButton mode="modal">
+                    <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
+                      Sign In / Sign Up
+                    </button>
+                  </SignInButton>
+                )}
               </div>
             ) : (
               <>

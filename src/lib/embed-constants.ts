@@ -21,3 +21,13 @@ export const MINI_EMBED_CLOSED_SIZE = {
 
 /** Host iframe anchor — matches parent tailwind bottom-6 right-6 */
 export const MINI_EMBED_HOST_INSET_PX = 24;
+
+/** Origins allowed to host the Mini iframe (must match next.config frame-ancestors). */
+export const MINI_EMBED_PARENT_ORIGINS = [
+  'https://jexxx.us',
+  'https://www.jexxx.us',
+  'https://blxckbook.jexxx.us',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+] as const;
