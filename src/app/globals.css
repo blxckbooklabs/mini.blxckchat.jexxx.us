@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
-/* iframe embed — transparent; no forced full-viewport height (prevents parent iframe flicker) */
+/* iframe embed — transparent; content anchored bottom-right inside the iframe */
 html.mini-embed,
 html.mini-embed body {
   background: transparent !important;
-  overflow: hidden;
+  overflow: visible;
   min-height: 0 !important;
-  height: auto !important;
+  height: 100% !important;
+  width: 100% !important;
 }
 
 html.mini-embed body {
   margin: 0;
+  position: relative;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));

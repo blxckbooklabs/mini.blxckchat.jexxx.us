@@ -1,5 +1,6 @@
 import { EnhancedChatbotWidget } from '@/components/ai/EnhancedChatbotWidget';
 import { MiniEmbedShell } from '@/components/MiniEmbedShell';
+import { EmbedModeProvider } from '@/contexts/EmbedModeContext';
 
 export const metadata = {
   title: 'BLXCKCHAT Mini Embed',
@@ -8,8 +9,10 @@ export const metadata = {
 
 export default function EmbedPage() {
   return (
-    <MiniEmbedShell>
-      <EnhancedChatbotWidget />
-    </MiniEmbedShell>
+    <EmbedModeProvider>
+      <MiniEmbedShell>
+        <EnhancedChatbotWidget />
+      </MiniEmbedShell>
+    </EmbedModeProvider>
   );
 }
