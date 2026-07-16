@@ -117,9 +117,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         </div>
       )}
 
-      <div className={`max-w-[80%] flex ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+      <div className={`max-w-[80%] flex ${isUser ? 'flex-row' : 'flex-row'}`}>
         {!isUser && (
-          <div className="mr-2 flex-shrink-0">
+          <div className="mr-2 flex-shrink-0 self-start">
             <AgentAvatar 
               src={agentAvatar}
               name={agentName}
@@ -130,11 +130,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         <div className={`rounded-2xl p-3 ${
           isUser ? 'bg-primary text-white' : 'bg-muted/60 dark:bg-zinc-800/80 text-foreground dark:text-zinc-100 border border-border/10'
         }`}>
-          {!isUser && (
-            <div className="font-semibold text-xs text-muted-foreground mb-1">
-              {agentName}
-            </div>
-          )}
+          <div
+            className={`font-semibold text-xs mb-1 ${
+              isUser
+                ? 'text-white/80 text-right'
+                : 'text-muted-foreground'
+            }`}
+          >
+            {isUser ? userDisplayName : agentName}
+          </div>
           
           {showTypingHearts ? (
             <div className="flex items-center gap-1 text-lg py-0.5">
@@ -190,7 +194,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           )}
         </div>
         {isUser && (
-          <div className="ml-2 flex-shrink-0">
+          <div className="ml-2 flex-shrink-0 self-start">
             <AgentAvatar
               src={userImageUrl}
               name={userDisplayName}
