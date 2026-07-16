@@ -451,8 +451,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await blxckchatBridge.syncConversation(token, synced);
   };
 
-  // Create a new conversation (synced to BLXCKCHAT project for active Divinity)
-  const createNewConversation = async (agentName?: string): Promise<string> => {
+  // Create a new conversation
+  const createNewConversation = async (agentNameInput?: string | any): Promise<string> => {
+    const agentName = typeof agentNameInput === 'string' ? agentNameInput : undefined;
     const ctx = getActiveAgentContext();
     const resolvedName = agentName ?? ctx.name;
     const localConversation = createDefaultConversation(resolvedName);
@@ -520,8 +521,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Toggle the chat widget visibility
-  const toggleChatWidget = () => {
-    const newState = !isOpen;
+  const toggleChatWidget = (forceState?: boolean | any) => {
+    const newState = typeof forceState === 'boolean' ? forceState : !isOpen;
     setIsOpen(newState);
 
     // Track widget toggle

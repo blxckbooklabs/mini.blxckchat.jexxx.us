@@ -98,9 +98,9 @@ export interface AgentActions {
   sendMessageToSolomon: (message: string) => Promise<void>;
   sendMessageToSpecializedAgent: (agentId: string, message: string) => Promise<void>;
   sendMessageToDatingProfileAgent: (agentId: string, message: string) => Promise<void>;
-  createNewConversation: () => Promise<string>;
+  createNewConversation: (agentName?: string | any) => Promise<string>;
   selectConversation: (conversationId: string) => void;
-  toggleChatWidget: () => void;
+  toggleChatWidget: (forceState?: boolean | any) => void;
   selectAgent: (agentId: string | null) => void;
   
   // New persistence actions

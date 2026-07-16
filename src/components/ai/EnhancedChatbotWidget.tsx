@@ -14,6 +14,7 @@ import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
 import { MINI_EMBED_OPEN_SIZE, MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed-constants';
 import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE } from '../../lib/embed-bridge';
 import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
+import { useCrossTabSync } from '../../hooks/useCrossTabSync';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -43,6 +44,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
     renameConversation,
     saveCurrentConversation,
     refreshByok,
+    selectAgent,
   } = useAgent();
 
   const { isSignedIn } = useAuth();
@@ -51,6 +53,31 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
+
+  // Sync state across tabs
+  useCrossTabSync(
+    {
+      isOpen,
+      activeAgent,
+      conversationId: currentConversation?.id,
+      message,
+    },
+    (newState) => {
+      if (newState.isOpen !== undefined && newState.isOpen !== isOpen) {
+        toggleChatWidget(newState.isOpen);
+      }
+      if (newState.activeAgent !== undefined && newState.activeAgent !== activeAgent) {
+        selectAgent(newState.activeAgent);
+      }
+      if (newState.conversationId !== undefined && newState.conversationId !== currentConversation?.id) {
+        if (newState.conversationId) selectConversation(newState.conversationId);
+      }
+      if (newState.message !== undefined && newState.message !== message) {
+        setMessage(newState.message);
+      }
+    }
+  );
+
 
 
   // Conversation CRUD state
