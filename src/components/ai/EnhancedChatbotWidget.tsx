@@ -11,8 +11,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
 import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
-import { MINI_EMBED_OPEN_SIZE } from '../../lib/embed-constants';
-import { postEmbedAuthRequest, postEmbedDimensions } from '../../lib/embed-bridge';
+import { MINI_EMBED_OPEN_SIZE, MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed-constants';
+import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE } from '../../lib/embed-bridge';
 import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
 
 // Import the enhanced message bubble component
@@ -203,6 +203,21 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const isEmbed = useEmbedMode();
   useEmbedSizeReporter(isEmbed, isOpen);
   useEmbedAuthSync(isEmbed);
+
+  useEffect(() => {
+    if (!isEmbed || typeof window === 'undefined') return;
+    const onMessage = (event: MessageEvent) => {
+      if (!MINI_EMBED_PARENT_ORIGINS.includes(event.origin as any)) return;
+      const data = event.data as { type?: string; action?: string };
+      if (data?.type === EMBED_MESSAGE_TYPE && data?.action === 'close') {
+        if (isOpen) {
+          toggleChatWidget();
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isEmbed, isOpen, toggleChatWidget]);
 
   const dockClass = isEmbed
     ? 'relative z-[120]'
