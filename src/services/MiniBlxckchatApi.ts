@@ -33,6 +33,7 @@ export async function completeViaBlxckchat(
   token: string,
   messages: AgentMessage[],
   systemPrompt?: string,
+  mode: 'venus' | 'innocent' = 'venus',
 ): Promise<string> {
   const res = await fetch(blxckchatApiUrl('/api/mini/agent'), {
     method: 'POST',
@@ -41,6 +42,7 @@ export async function completeViaBlxckchat(
     body: JSON.stringify({
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
       systemPrompt,
+      mode,
     }),
   });
 
