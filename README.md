@@ -14,16 +14,38 @@ This repository serves as a lightweight, clean, and styled mini-chat representat
 
 ## Setup & Local Development
 
-### Environment Variables
-Create a `.env.local` file in the root of the directory:
+### Environment Variables (Vercel → mini.blxckchat.jexxx.us)
+
+**Clerk (required — both keys or middleware returns 500)**
+
+Copy the **same production keys** from the `blxckchat.jexxx.us` Vercel project:
+
 ```env
-# Must match blxckchat.jexxx.us production Clerk app (pk_live_… / sk_live_…)
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-CLERK_SECRET_KEY=your_clerk_secret_key
-# Satellite mode (required for mini.blxckchat.jexxx.us cross-domain auth)
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_…
+CLERK_SECRET_KEY=sk_live_…
 NEXT_PUBLIC_CLERK_IS_SATELLITE=true
+NEXT_PUBLIC_CLERK_DOMAIN=mini.blxckchat.jexxx.us
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=https://blxckchat.jexxx.us/sign-in
 NEXT_PUBLIC_CLERK_SIGN_UP_URL=https://blxckchat.jexxx.us/sign-up
+```
+
+Also add `mini.blxckchat.jexxx.us` as a **satellite domain** in the Clerk Dashboard (Domains).
+
+**Supabase (recommended — local conversation cache + RLS)**
+
+Copy from `blxckchat.jexxx.us` (same JEXXXUS Supabase project):
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ…
+```
+
+Mini does **not** need `SUPABASE_SERVICE_ROLE_KEY` — chat completions and project sync run via BLXCKCHAT APIs (`/api/mini/*`, `/api/projects`, `/api/chats`). Supabase on Mini only backs up `agent_conversations` client-side with Clerk JWT + RLS.
+
+**Optional**
+
+```env
+NEXT_PUBLIC_OPENAI_API_KEY=sk-…   # embeddings only
 ```
 
 ### Installation
