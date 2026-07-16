@@ -13,6 +13,8 @@ import {
 } from '../types/ai-agent';
 import { v4 as uuidv4 } from 'uuid';
 import { solomonAIService, type AIProvider } from '../services/SolomonAIService';
+import { blxckchatBridge } from '../services/BlxckchatBridgeService';
+import { resolveByokFromSettings } from '../lib/byok-resolve';
 import { conversationPersistenceService } from '../services/ConversationPersistenceService';
 import { agentAnalyticsService } from '../services/AgentAnalyticsService';
 import { SOLOMON_SYSTEM_PROMPT, getAllSpecializedAgents, getRandomDivinity } from '../utils/agent-personas';
@@ -66,7 +68,7 @@ const AgentContext = createContext<AgentContextType>({
   // New persistence actions
   loadUserConversations: async () => { },
   deleteConversation: async () => { },
-  renameConversation: () => { },
+  renameConversation: async () => { },
   saveCurrentConversation: async () => { },
 
   // Analytics actions
@@ -108,31 +110,58 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Real Clerk userId for persistence (falls back to static key for anon)
   const currentUserId = userId ?? 'current-user';
 
+  const getClerkToken = useCallback(async () => {
+    return getToken({ skipCache: true });
+  }, [getToken]);
+
   // Fetch BYOK settings from BLXCKCHAT using Clerk Bearer token (works cross-subdomain)
-  const fetchByok = useCallback(async () => {
-    if (!isSignedIn) { setByokSettings(null); return; }
+  const fetchByok = useCallback(async (): Promise<MiniByokSettings | null> => {
+    if (!isSignedIn) { setByokSettings(null); return null; }
     try {
-      const token = await getToken();
-      if (!token) return;
+      const token = await getClerkToken();
+      if (!token) {
+        console.warn('[Mini] BYOK fetch: no Clerk token');
+        return null;
+      }
       const res = await fetch('https://blxckchat.jexxx.us/api/user-settings', {
         method: 'GET',
-        headers: { 'Authorization': `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        console.warn('[Mini] BYOK fetch failed:', res.status);
+        return null;
+      }
       const data = await res.json();
-      const settings = data.settings;
-      if (!settings?.activeProvider || !settings?.providersConfig) return;
-      const provCfg = settings.providersConfig[settings.activeProvider];
-      if (!provCfg?.apiKey) return;
-      setByokSettings({
-        activeProvider: settings.activeProvider as AIProvider,
-        apiKey: provCfg.apiKey,
-        model: provCfg.model,
-      });
+      const resolved = resolveByokFromSettings(data.settings);
+      if (!resolved) {
+        console.warn('[Mini] BYOK fetch: no configured provider in settings');
+        setByokSettings(null);
+        return null;
+      }
+      const next = {
+        activeProvider: resolved.activeProvider,
+        apiKey: resolved.apiKey,
+        model: resolved.model,
+      };
+      setByokSettings(next);
+      return next;
     } catch (e) {
       console.error('[Mini] Failed to fetch BLXCKCHAT BYOK settings:', e);
+      return null;
     }
-  }, [isSignedIn, getToken]);
+  }, [isSignedIn, getClerkToken]);
+
+  const getActiveAgentContext = useCallback(() => {
+    if (!activeAgent || activeAgent === 'solomon') {
+      return { id: 'solomon', name: solomon.name, systemPrompt: solomon.systemPrompt };
+    }
+    const agent = specializedAgents.find((a) => a.id === activeAgent);
+    return {
+      id: agent?.id ?? activeAgent,
+      name: agent?.name ?? 'AI Agent',
+      systemPrompt: agent?.systemPrompt ?? '',
+    };
+  }, [activeAgent, solomon, specializedAgents]);
 
   useEffect(() => { void fetchByok(); }, [fetchByok]);
 
@@ -153,14 +182,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const datingAgents = getAllDatingProfileAgents();
       setDatingProfileAgents(datingAgents);
 
-      // Create a default conversation
-      if (conversations.length === 0) {
-        const newConversation = createDefaultConversation();
-        setConversations([newConversation]);
-        setCurrentConversation(newConversation);
-      }
-
-      // Set active agent (Divinity)
+      // Set active agent (Divinity) before greeting
       let initialAgent = '';
       if (user?.unsafeMetadata?.preferredDivinity && user.unsafeMetadata.preferredDivinity !== 'solomon') {
         initialAgent = user.unsafeMetadata.preferredDivinity as string;
@@ -177,6 +199,14 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       
       setActiveAgent(initialAgent);
+
+      if (conversations.length === 0) {
+        const divinity = specializedAgents.find((a) => a.id === initialAgent);
+        const greeting = createDefaultConversation(divinity?.name ?? 'AI Agent');
+        greeting.agentId = initialAgent;
+        setConversations([greeting]);
+        setCurrentConversation(greeting);
+      }
 
       // Track this initialization for analytics
       try {
@@ -223,30 +253,79 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   };
 
-  // Create a new conversation
+  const ensureConversationSynced = async (
+    conversation: AgentConversation,
+  ): Promise<AgentConversation> => {
+    if (!isSignedIn || conversation.blxckchatChatId) return conversation;
+    const token = await getClerkToken();
+    if (!token) return conversation;
+
+    const ctx = getActiveAgentContext();
+    const project = await blxckchatBridge.ensureAgentProject(
+      token,
+      ctx.name,
+      ctx.systemPrompt,
+    );
+    if (!project) return conversation;
+
+    const remote = await blxckchatBridge.createChat(
+      token,
+      project.id,
+      conversation.title,
+      conversation.messages,
+      ctx.id,
+    );
+    if (!remote) return conversation;
+
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conversation.id ? remote : c)),
+    );
+    if (currentConversation?.id === conversation.id) {
+      setCurrentConversation(remote);
+    }
+    return remote;
+  };
+
+  const syncConversationToBlxckchat = async (conversation: AgentConversation) => {
+    if (!isSignedIn) return;
+    const token = await getClerkToken();
+    if (!token) return;
+    const synced = await ensureConversationSynced(conversation);
+    await blxckchatBridge.syncConversation(token, synced);
+  };
+
+  // Create a new conversation (synced to BLXCKCHAT project for active Divinity)
   const createNewConversation = async (agentName?: string): Promise<string> => {
-    // Determine the name to use for the greeting
-    let resolvedName = agentName;
-    if (!resolvedName) {
-      if (!activeAgent || activeAgent === 'solomon') {
-        const randomDiv = getRandomDivinity();
-        resolvedName = randomDiv.name;
-        setActiveAgent(randomDiv.id);
-      } else {
-        const specialized = specializedAgents.find(a => a.id === activeAgent);
-        if (specialized) {
-          resolvedName = specialized.name;
-        } else {
-          resolvedName = 'AI Agent';
+    const ctx = getActiveAgentContext();
+    const resolvedName = agentName ?? ctx.name;
+    const localConversation = createDefaultConversation(resolvedName);
+    localConversation.agentId = ctx.id;
+
+    let synced = localConversation;
+    if (isSignedIn) {
+      const token = await getClerkToken();
+      if (token) {
+        const project = await blxckchatBridge.ensureAgentProject(
+          token,
+          resolvedName,
+          ctx.systemPrompt,
+        );
+        if (project) {
+          const remote = await blxckchatBridge.createChat(
+            token,
+            project.id,
+            localConversation.title,
+            localConversation.messages,
+            ctx.id,
+          );
+          if (remote) synced = remote;
         }
       }
     }
-    
-    const newConversation = createDefaultConversation(resolvedName);
-    setConversations(prev => [...prev, newConversation]);
-    setCurrentConversation(newConversation);
 
-    // Track conversation creation
+    setConversations((prev) => [...prev, synced]);
+    setCurrentConversation(synced);
+
     try {
       await agentAnalyticsService.trackInteraction(
         currentUserId,
@@ -258,7 +337,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.error('Failed to track new conversation creation:', error);
     }
 
-    return newConversation.id;
+    return synced.id;
   };
 
   // Select an existing conversation
@@ -325,10 +404,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (recentConv) {
         setCurrentConversation(recentConv);
       } else {
-        // Create a new conversation for this agent
         const specialized = specializedAgents.find(a => a.id === agentId);
-        createNewConversation(specialized?.name);
+        void createNewConversation(specialized?.name);
       }
+    }
+
+    if (userId) {
+      void loadUserConversations(userId);
     }
 
     // Track agent selection
@@ -390,9 +472,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentUserId,
         'solomon'
       ).catch(() => {});
+      void syncConversationToBlxckchat(updatedConversation);
 
-      // Get BYOK settings fetched from BLXCKCHAT
-      if (!byokSettings?.apiKey) {
+      const liveByok = (await fetchByok()) ?? byokSettings;
+      if (!liveByok || (!liveByok.apiKey && liveByok.activeProvider !== 'kingdom')) {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -407,15 +490,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
         setCurrentConversation(errorConversation);
         setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
+        void syncConversationToBlxckchat(errorConversation);
         return;
       }
 
       try {
-        // Call the Vercel AI SDK with active provider/model from BLXCKCHAT BYOK settings
         const responseContent = await solomonAIService.getCompletion(updatedConversation.messages, {
-          apiKey: byokSettings.apiKey,
-          provider: byokSettings.activeProvider,
-          model: byokSettings.model,
+          apiKey: liveByok.apiKey,
+          provider: liveByok.activeProvider,
+          model: liveByok.model,
         });
 
         const assistantMessage: AgentMessage = {
@@ -460,8 +543,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           );
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
-          // Don't interrupt the experience for persistence failures
         }
+        void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
         console.error('Error calling AI service:', apiError);
@@ -538,9 +621,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentUserId,
         agentId
       ).catch(() => {});
+      void syncConversationToBlxckchat(updatedConversation);
 
-      // Get BYOK settings fetched from BLXCKCHAT
-      if (!byokSettings?.apiKey) {
+      const liveByok = (await fetchByok()) ?? byokSettings;
+      if (!liveByok?.apiKey && liveByok?.activeProvider !== 'kingdom') {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -555,18 +639,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
         setCurrentConversation(errorConversation);
         setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
+        void syncConversationToBlxckchat(errorConversation);
         return;
       }
 
       try {
-        // Call the Vercel AI SDK with specialized context + active BLXCKCHAT BYOK settings
         const responseContent = await solomonAIService.getSpecializedCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
           {
-            apiKey: byokSettings.apiKey,
-            provider: byokSettings.activeProvider,
-            model: byokSettings.model,
+            apiKey: liveByok!.apiKey,
+            provider: liveByok!.activeProvider,
+            model: liveByok!.model,
           }
         );
 
@@ -621,8 +705,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           );
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
-          // Don't interrupt the experience for persistence failures
         }
+        void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
         console.error('Error calling AI service:', apiError);
@@ -698,9 +782,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentUserId,
         agentId
       ).catch(() => {});
+      void syncConversationToBlxckchat(updatedConversation);
 
-      // Get BYOK settings fetched from BLXCKCHAT
-      if (!byokSettings?.apiKey) {
+      const liveByokDating = (await fetchByok()) ?? byokSettings;
+      if (!liveByokDating?.apiKey && liveByokDating?.activeProvider !== 'kingdom') {
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
@@ -715,18 +800,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
         setCurrentConversation(errorConversation);
         setConversations(prev => prev.map(c => c.id === errorConversation.id ? errorConversation : c));
+        void syncConversationToBlxckchat(errorConversation);
         return;
       }
 
       try {
-        // Call the Vercel AI SDK with dating profile context + BLXCKCHAT BYOK settings
         const responseContent = await solomonAIService.getDatingProfileCompletion(
           updatedConversation.messages,
           agent.systemPrompt,
           {
-            apiKey: byokSettings.apiKey,
-            provider: byokSettings.activeProvider,
-            model: byokSettings.model,
+            apiKey: liveByokDating!.apiKey,
+            provider: liveByokDating!.activeProvider,
+            model: liveByokDating!.model,
           }
         );
 
@@ -780,8 +865,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           );
         } catch (error) {
           console.error('Auto-save of conversation failed:', error);
-          // Don't interrupt the experience for persistence failures
         }
+        void syncConversationToBlxckchat(finalConversation);
 
       } catch (apiError) {
         console.error('Error calling AI service:', apiError);
@@ -801,27 +886,38 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // NEW METHOD: Load user conversations from database
-  const loadUserConversations = async (userId: string): Promise<void> => {
+  // Load conversations from BLXCKCHAT project folder for the active Divinity
+  const loadUserConversations = async (_userId: string): Promise<void> => {
     setIsLoading(true);
     try {
-      const userConversations = await conversationPersistenceService.getUserConversations(userId);
+      const ctx = getActiveAgentContext();
+      let userConversations: AgentConversation[] = [];
+
+      if (isSignedIn) {
+        const token = await getClerkToken();
+        if (token) {
+          userConversations = await blxckchatBridge.loadConversationsForAgent(
+            token,
+            ctx.name,
+            ctx.id,
+            ctx.systemPrompt,
+          );
+        }
+      }
 
       if (userConversations.length > 0) {
         setConversations(userConversations);
-        // Set the most recent conversation as current
         setCurrentConversation(userConversations[0]);
       } else {
-        // If no conversations found, create a new one
-        const newConversation = createDefaultConversation();
-        setConversations([newConversation]);
-        setCurrentConversation(newConversation);
+        const greeting = createDefaultConversation(ctx.name);
+        greeting.agentId = ctx.id;
+        setConversations([greeting]);
+        setCurrentConversation(greeting);
       }
 
-      // Track successful conversation load
       try {
         await agentAnalyticsService.trackInteraction(
-          userId,
+          _userId,
           'system',
           'widget_opened',
           { action: 'load_conversations', count: userConversations.length }
@@ -829,30 +925,30 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch (error) {
         console.error('Failed to track conversation load:', error);
       }
-
     } catch (error) {
       console.error('Failed to load user conversations:', error);
       setError('Failed to load conversations');
-      showNotification({
-        type: 'error',
-        message: 'Failed to load your previous conversations',
-        duration: 5000
-      });
-
-      // Create a fallback conversation if load fails
-      const newConversation = createDefaultConversation();
-      setConversations([newConversation]);
-      setCurrentConversation(newConversation);
+      const ctx = getActiveAgentContext();
+      const fallback = createDefaultConversation(ctx.name);
+      fallback.agentId = ctx.id;
+      setConversations([fallback]);
+      setCurrentConversation(fallback);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // NEW METHOD: Delete a conversation
+  // Delete a conversation (BLXCKCHAT + local)
   const deleteConversation = async (conversationId: string): Promise<void> => {
     try {
-      // Delete from database first
-      await conversationPersistenceService.deleteConversation(conversationId);
+      const target = conversations.find((c) => c.id === conversationId);
+      if (isSignedIn && target?.blxckchatChatId) {
+        const token = await getClerkToken();
+        if (token) {
+          await blxckchatBridge.deleteChat(token, target.blxckchatChatId);
+        }
+      }
+      await conversationPersistenceService.deleteConversation(conversationId).catch(() => {});
 
       // Remove from local state
       const updatedConversations = conversations.filter(c => c.id !== conversationId);
@@ -901,17 +997,25 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  // NEW METHOD: Rename a conversation
-  const renameConversation = (conversationId: string, newTitle: string) => {
-    setConversations(prev => prev.map(c => 
-      c.id === conversationId ? { ...c, title: newTitle } : c
-    ));
+  const renameConversation = async (conversationId: string, newTitle: string) => {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return;
+
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conversationId ? { ...c, title: trimmed } : c))
+    );
     if (currentConversation?.id === conversationId) {
-      setCurrentConversation(prev => prev ? { ...prev, title: newTitle } : null);
+      setCurrentConversation((prev) => (prev ? { ...prev, title: trimmed } : null));
     }
-    
-    // Optionally trigger a save to backend here if we want immediate persistence
-    // But since it's local state, it will be saved next time they chat or manually save
+
+    const target = conversations.find((c) => c.id === conversationId);
+    const chatId = target?.blxckchatChatId ?? conversationId;
+    if (isSignedIn) {
+      const token = await getClerkToken();
+      if (token) {
+        await blxckchatBridge.renameChat(token, chatId, trimmed);
+      }
+    }
   };
 
   // NEW METHOD: Save current conversation
@@ -1003,7 +1107,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.error('Failed to load conversations for signed-in user:', error);
     });
     void fetchByok();
-  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps;
+  }, [userId, activeAgent]); // eslint-disable-line react-hooks/exhaustive-deps;
 
   // Context value
   const value: AgentContextType = {
@@ -1038,7 +1142,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     getAgentUsageStats,
 
     // BYOK refresh (callable from settings icon in widget)
-    refreshByok: fetchByok,
+    refreshByok: async () => { await fetchByok(); },
 
     // Dating profile specific actions
     getDatingProfileAgentsByGender: (gender: Gender) => {

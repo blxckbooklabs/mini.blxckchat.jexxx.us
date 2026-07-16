@@ -1,0 +1,200 @@
+import { AgentConversation, AgentMessage } from '../types/ai-agent';
+
+const BLXCKCHAT_API = 'https://blxckchat.jexxx.us';
+
+type BlxckchatMessage = {
+  id: string;
+  text?: string;
+  content?: string;
+  sender?: 'user' | 'other';
+  role?: 'user' | 'assistant';
+  timestamp?: string | Date;
+};
+
+type BlxckchatChat = {
+  id: string;
+  project_id: string;
+  title: string;
+  messages: BlxckchatMessage[];
+  created_at?: string;
+  updated_at?: string;
+};
+
+type BlxckchatProject = {
+  id: string;
+  title: string;
+  custom_instructions?: string;
+  chats?: BlxckchatChat[];
+};
+
+function authHeaders(token: string) {
+  return {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+function toAgentMessages(messages: BlxckchatMessage[]): AgentMessage[] {
+  return (messages ?? []).map((m) => {
+    const content = m.text ?? m.content ?? '';
+    const role =
+      m.role ?? (m.sender === 'user' ? 'user' : 'assistant');
+    const ts = m.timestamp
+      ? new Date(m.timestamp).toISOString()
+      : new Date().toISOString();
+    return {
+      id: m.id,
+      content,
+      role: role === 'user' ? 'user' : 'assistant',
+      timestamp: ts,
+    };
+  });
+}
+
+function toBlxckchatMessages(messages: AgentMessage[]): BlxckchatMessage[] {
+  return messages.map((m) => ({
+    id: m.id,
+    text: m.content,
+    sender: m.role === 'user' ? 'user' : 'other',
+    timestamp: m.timestamp,
+  }));
+}
+
+function chatToConversation(chat: BlxckchatChat, projectId: string, agentId: string): AgentConversation {
+  return {
+    id: chat.id,
+    title: chat.title,
+    messages: toAgentMessages(chat.messages),
+    createdAt: chat.created_at ?? new Date().toISOString(),
+    updatedAt: chat.updated_at ?? new Date().toISOString(),
+    blxckchatProjectId: projectId,
+    blxckchatChatId: chat.id,
+    agentId,
+  };
+}
+
+export class BlxckchatBridgeService {
+  async fetchProjects(token: string): Promise<BlxckchatProject[]> {
+    const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
+      headers: authHeaders(token),
+    });
+    if (!res.ok) {
+      console.error('[Mini] fetchProjects failed:', res.status);
+      return [];
+    }
+    return res.json();
+  }
+
+  async ensureAgentProject(
+    token: string,
+    agentName: string,
+    customInstructions = '',
+  ): Promise<BlxckchatProject | null> {
+    const projects = await this.fetchProjects(token);
+    const existing = projects.find(
+      (p) => p.title.trim().toLowerCase() === agentName.trim().toLowerCase(),
+    );
+    if (existing) return existing;
+
+    const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({ title: agentName, custom_instructions: customInstructions }),
+    });
+    if (!res.ok) {
+      console.error('[Mini] createProject failed:', res.status);
+      return null;
+    }
+    return res.json();
+  }
+
+  async loadConversationsForAgent(
+    token: string,
+    agentName: string,
+    agentId: string,
+    systemPrompt = '',
+  ): Promise<AgentConversation[]> {
+    const project = await this.ensureAgentProject(token, agentName, systemPrompt);
+    if (!project) return [];
+
+    let chats = project.chats;
+    if (!chats) {
+      const res = await fetch(
+        `${BLXCKCHAT_API}/api/chats?projectId=${encodeURIComponent(project.id)}`,
+        { headers: authHeaders(token) },
+      );
+      if (!res.ok) return [];
+      chats = await res.json();
+    }
+
+    return (chats ?? [])
+      .sort((a, b) => {
+        const da = new Date(a.updated_at ?? 0).getTime();
+        const db = new Date(b.updated_at ?? 0).getTime();
+        return db - da;
+      })
+      .map((c) => chatToConversation(c, project.id, agentId));
+  }
+
+  async createChat(
+    token: string,
+    projectId: string,
+    title: string,
+    messages: AgentMessage[],
+    agentId: string,
+  ): Promise<AgentConversation | null> {
+    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({
+        projectId,
+        title,
+        messages: toBlxckchatMessages(messages),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[Mini] createChat failed:', res.status);
+      return null;
+    }
+    const chat: BlxckchatChat = await res.json();
+    return chatToConversation(chat, projectId, agentId);
+  }
+
+  async syncConversation(
+    token: string,
+    conversation: AgentConversation,
+  ): Promise<void> {
+    if (!conversation.blxckchatChatId) return;
+    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+      method: 'PUT',
+      headers: authHeaders(token),
+      body: JSON.stringify({
+        id: conversation.blxckchatChatId,
+        title: conversation.title,
+        messages: toBlxckchatMessages(conversation.messages),
+      }),
+    });
+    if (!res.ok) {
+      console.error('[Mini] syncConversation failed:', res.status);
+    }
+  }
+
+  async renameChat(token: string, chatId: string, title: string): Promise<boolean> {
+    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+      method: 'PUT',
+      headers: authHeaders(token),
+      body: JSON.stringify({ id: chatId, title }),
+    });
+    return res.ok;
+  }
+
+  async deleteChat(token: string, chatId: string): Promise<boolean> {
+    const res = await fetch(`${BLXCKCHAT_API}/api/chats?id=${encodeURIComponent(chatId)}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    return res.ok;
+  }
+}
+
+export const blxckchatBridge = new BlxckchatBridgeService();

@@ -17,7 +17,8 @@ export type AIProvider =
   | 'groq'
   | 'gemini'
   | 'kimi'     // OpenAI-compatible endpoint
-  | 'openrouter';
+  | 'openrouter'
+  | 'kingdom';
 
 export interface CompletionOptions {
   apiKey: string;

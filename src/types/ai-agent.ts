@@ -26,6 +26,9 @@ export type AgentConversation = {
   messages: AgentMessage[];
   createdAt: string;
   updatedAt: string;
+  blxckchatProjectId?: string;
+  blxckchatChatId?: string;
+  agentId?: string;
 };
 
 // Specialized Agent Configuration
@@ -100,7 +103,7 @@ export interface AgentActions {
   // New persistence actions
   loadUserConversations: (userId: string) => Promise<void>;
   deleteConversation: (conversationId: string) => Promise<void>;
-  renameConversation: (conversationId: string, newTitle: string) => void;
+  renameConversation: (conversationId: string, newTitle: string) => Promise<void>;
   saveCurrentConversation: () => Promise<void>;
   
   // Analytics actions

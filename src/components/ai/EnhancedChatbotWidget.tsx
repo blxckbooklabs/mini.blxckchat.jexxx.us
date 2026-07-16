@@ -110,8 +110,8 @@ export const EnhancedChatbotWidget: React.FC = () => {
     setRenameValue(currentTitle);
   };
 
-  const handleCommitRename = (conversationId: string) => {
-    if (renameValue.trim()) renameConversation(conversationId, renameValue.trim());
+  const handleCommitRename = async (conversationId: string) => {
+    if (renameValue.trim()) await renameConversation(conversationId, renameValue.trim());
     setRenamingId(null);
   };
 
