@@ -45,7 +45,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
+
 
   // Conversation CRUD state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -62,15 +62,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
     const text = message.trim();
     if (!text) return;
     setMessage('');
-    setIsTyping(true);
-    try {
-      if (!activeAgent || activeAgent === 'solomon') {
-        await sendMessageToSolomon(text);
-      } else {
-        await sendMessageToSpecializedAgent(activeAgent, text);
-      }
-    } finally {
-      setIsTyping(false);
+    if (!activeAgent || activeAgent === 'solomon') {
+      await sendMessageToSolomon(text);
+    } else {
+      await sendMessageToSpecializedAgent(activeAgent, text);
     }
   };
 
@@ -85,7 +80,17 @@ export const EnhancedChatbotWidget: React.FC = () => {
     e.stopPropagation();
     if (openMenuId === convId) { setOpenMenuId(null); return; }
     const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
-    setMenuPos({ top: rect.bottom + 4, left: rect.left });
+    const menuWidth = 130;
+    const viewportPadding = 8;
+    let left = rect.left;
+    if (left + menuWidth > window.innerWidth - viewportPadding) {
+      left = rect.right - menuWidth;
+    }
+    left = Math.max(
+      viewportPadding,
+      Math.min(left, window.innerWidth - menuWidth - viewportPadding),
+    );
+    setMenuPos({ top: rect.bottom + 4, left });
     setOpenMenuId(convId);
   };
 
@@ -340,23 +345,6 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     </React.Suspense>
                   ))}
 
-                  {/* Typing indicator */}
-                  {isTyping && (
-                    <React.Suspense fallback={null}>
-                      <MessageBubble
-                        message={{
-                          id: 'typing-indicator',
-                          content: '',
-                          role: 'assistant',
-                          timestamp: new Date().toISOString()
-                        }}
-                        agentName={agentName}
-                        agentAvatar={agentAvatar}
-                        isTyping={true}
-                      />
-                    </React.Suspense>
-                  )}
-
                   <div ref={messagesEndRef} />
                 </div>
 
@@ -368,12 +356,12 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     onChange={e => setMessage(e.target.value)}
                     placeholder="Type your message…"
                     className="flex-1 border border-border/30 rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm"
-                    disabled={isLoading || isTyping}
+                    disabled={isLoading}
                   />
                   <button
                     type="submit"
                     className="bg-pink-500 text-white rounded-r-lg px-4 py-2 hover:bg-pink-600 transition-colors disabled:bg-gray-400"
-                    disabled={!message.trim() || isLoading || isTyping}
+                    disabled={!message.trim() || isLoading}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />

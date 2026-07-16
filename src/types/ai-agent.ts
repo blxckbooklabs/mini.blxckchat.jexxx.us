@@ -16,6 +16,7 @@ export type AgentMessage = {
   content: string;
   role: 'user' | 'assistant' | 'system';
   timestamp: string;
+  isStreaming?: boolean;
   metadata?: Record<string, any>;
 };
 

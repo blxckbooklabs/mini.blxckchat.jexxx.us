@@ -1,5 +1,9 @@
 import { AgentMessage } from '../types/ai-agent';
 import { blxckchatApiUrl } from '../lib/blxckchat-api-url';
+import {
+  consumeTextStream,
+  parseAgentErrorResponse,
+} from '../lib/consume-text-stream';
 import type { AIProvider } from './SolomonAIService';
 
 export interface MiniByokStatus {
@@ -29,10 +33,11 @@ export async function fetchMiniStatus(token: string): Promise<MiniByokStatus | n
   return res.json();
 }
 
-export async function completeViaBlxckchat(
+export async function streamViaBlxckchat(
   token: string,
   messages: AgentMessage[],
-  systemPrompt?: string,
+  systemPrompt: string | undefined,
+  onPartial: (text: string) => void,
   mode: 'venus' | 'innocent' = 'venus',
 ): Promise<string> {
   const res = await fetch(blxckchatApiUrl('/api/mini/agent'), {
@@ -43,13 +48,31 @@ export async function completeViaBlxckchat(
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
       systemPrompt,
       mode,
+      stream: true,
     }),
   });
 
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') ?? '';
   if (!res.ok) {
-    const msg = data.message || data.error || `Request failed (${res.status})`;
-    throw new Error(msg);
+    await parseAgentErrorResponse(res);
   }
-  return data.text ?? '';
+
+  if (contentType.includes('application/json')) {
+    const data = await res.json();
+    const text = data.text ?? '';
+    onPartial(text);
+    return text;
+  }
+
+  return consumeTextStream(res, onPartial);
+}
+
+/** @deprecated Use streamViaBlxckchat — kept for compatibility */
+export async function completeViaBlxckchat(
+  token: string,
+  messages: AgentMessage[],
+  systemPrompt?: string,
+  mode: 'venus' | 'innocent' = 'venus',
+): Promise<string> {
+  return streamViaBlxckchat(token, messages, systemPrompt, () => {}, mode);
 }

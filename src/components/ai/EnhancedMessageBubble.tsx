@@ -18,6 +18,10 @@ interface MessageBubbleProps {
   isTyping?: boolean;
 }
 
+function isStreamingMessage(message: AgentMessage, isTyping?: boolean): boolean {
+  return Boolean(isTyping || message.isStreaming);
+}
+
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ 
   message, 
   agentName, 
@@ -26,6 +30,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 }) => {
   const { user } = useUser();
   const isUser = message.role === 'user';
+  const streaming = isStreamingMessage(message, isTyping);
+  const showTypingHearts = streaming && !message.content.trim();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
@@ -74,7 +80,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   return (
     <div className={`flex group relative ${isUser ? 'justify-end' : 'justify-start'}`}>
-      {!isTyping && (
+      {!streaming && (
         <div
           className={`absolute top-0 ${isUser ? '-left-10' : '-right-10'} flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10`}
         >
@@ -130,10 +136,18 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           )}
           
-          {isTyping ? (
+          {showTypingHearts ? (
             <div className="flex items-center gap-1 text-lg py-0.5">
               <span className="animate-bounce">♡</span>
               <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>💦</span>
+            </div>
+          ) : streaming ? (
+            <div className="message-content whitespace-pre-wrap text-sm leading-relaxed">
+              {message.content}
+              <span
+                className="inline-block w-0.5 h-4 ml-0.5 bg-pink-500 animate-pulse align-middle"
+                aria-hidden
+              />
             </div>
           ) : (
             <div className="message-content">
@@ -169,7 +183,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           )}
           
-          {!isTyping && (
+          {!streaming && (
             <div className="text-xs opacity-70 mt-1 text-right">
               {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </div>

@@ -17,7 +17,7 @@ import {
   blxckchatBridge,
   sortConversationsByRecent,
 } from '../services/BlxckchatBridgeService';
-import { completeViaBlxckchat, fetchMiniStatus } from '../services/MiniBlxckchatApi';
+import { fetchMiniStatus, streamViaBlxckchat } from '../services/MiniBlxckchatApi';
 import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
 const BYOK_SETUP_MESSAGE =
@@ -182,15 +182,87 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [isSignedIn, getClerkToken]);
 
-  const runServerCompletion = async (
-    messages: AgentMessage[],
+  const patchConversationMessages = (
+    conversationId: string,
+    updater: (messages: AgentMessage[]) => AgentMessage[],
+  ) => {
+    setCurrentConversation((curr) => {
+      if (!curr || curr.id !== conversationId) return curr;
+      const messages = updater(curr.messages);
+      return { ...curr, messages, updatedAt: new Date().toISOString() };
+    });
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id !== conversationId) return c;
+        const messages = updater(c.messages);
+        return { ...c, messages, updatedAt: new Date().toISOString() };
+      }),
+    );
+  };
+
+  const streamAssistantReply = async (
+    conversation: AgentConversation,
+    historyMessages: AgentMessage[],
     systemPrompt: string,
-  ): Promise<string> => {
+    assistantMeta: Record<string, unknown> = {},
+  ): Promise<{ conversation: AgentConversation; responseContent: string }> => {
     const token = await getClerkToken();
     if (!token) {
       throw new Error('NOT_AUTHENTICATED');
     }
-    return completeViaBlxckchat(token, messages, systemPrompt);
+
+    const assistantId = uuidv4();
+    const placeholder: AgentMessage = {
+      id: assistantId,
+      content: '',
+      role: 'assistant',
+      timestamp: new Date().toISOString(),
+      isStreaming: true,
+      metadata: assistantMeta,
+    };
+
+    const withPlaceholder: AgentConversation = {
+      ...conversation,
+      messages: [...historyMessages, placeholder],
+      updatedAt: new Date().toISOString(),
+    };
+
+    setCurrentConversation(withPlaceholder);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === withPlaceholder.id ? withPlaceholder : c)),
+    );
+
+    const responseContent = await streamViaBlxckchat(
+      token,
+      historyMessages,
+      systemPrompt,
+      (partial) => {
+        patchConversationMessages(conversation.id, (messages) =>
+          messages.map((m) =>
+            m.id === assistantId
+              ? { ...m, content: partial, isStreaming: true }
+              : m,
+          ),
+        );
+      },
+    );
+
+    const finalConversation: AgentConversation = {
+      ...withPlaceholder,
+      messages: withPlaceholder.messages.map((m) =>
+        m.id === assistantId
+          ? { ...m, content: responseContent, isStreaming: false }
+          : m,
+      ),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setCurrentConversation(finalConversation);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === finalConversation.id ? finalConversation : c)),
+    );
+
+    return { conversation: finalConversation, responseContent };
   };
 
   const getActiveAgentContext = useCallback(() => {
@@ -522,33 +594,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
-        const responseContent = await runServerCompletion(
-          updatedConversation.messages,
-          solomon.systemPrompt,
-        );
+        const { conversation: finalConversation, responseContent } =
+          await streamAssistantReply(
+            updatedConversation,
+            updatedConversation.messages,
+            solomon.systemPrompt,
+          );
 
-        const assistantMessage: AgentMessage = {
-          id: uuidv4(),
-          content: responseContent,
-          role: 'assistant',
-          timestamp: new Date().toISOString()
-        };
-
-        // Update conversation with assistant message
-        const finalConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, assistantMessage],
-          updatedAt: new Date().toISOString()
-        };
-
-        setCurrentConversation(finalConversation);
-
-        // Update conversations array
-        setConversations(prev =>
-          prev.map(c => c.id === finalConversation.id ? finalConversation : c)
-        );
-
-        // Track assistant message received
         try {
           await agentAnalyticsService.trackInteraction(
             currentUserId,
@@ -560,7 +612,6 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           console.error('Failed to track message received:', error);
         }
 
-        // Auto-save conversation after successful interaction
         try {
           await conversationPersistenceService.saveConversation(
             finalConversation,
@@ -677,35 +728,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       try {
         const systemPrompt = await resolveAgentSystemPrompt(agentId);
-        const responseContent = await runServerCompletion(
-          updatedConversation.messages,
-          systemPrompt,
-        );
-
-        const assistantMessage: AgentMessage = {
-          id: uuidv4(),
-          content: responseContent,
-          role: 'assistant',
-          timestamp: new Date().toISOString(),
-          metadata: {
-            agent: agent.id,
-            department: agent.department
-          }
-        };
-
-        // Update conversation with assistant message
-        const finalConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, assistantMessage],
-          updatedAt: new Date().toISOString()
-        };
-
-        setCurrentConversation(finalConversation);
-
-        // Update conversations array
-        setConversations(prev =>
-          prev.map(c => c.id === finalConversation.id ? finalConversation : c)
-        );
+        const { conversation: finalConversation, responseContent } =
+          await streamAssistantReply(
+            updatedConversation,
+            updatedConversation.messages,
+            systemPrompt,
+            { agent: agent.id, department: agent.department },
+          );
 
         // Track assistant message received
         try {
@@ -839,35 +868,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
-        const responseContent = await runServerCompletion(
-          updatedConversation.messages,
-          agent.systemPrompt,
-        );
-
-        const assistantMessage: AgentMessage = {
-          id: uuidv4(),
-          content: responseContent,
-          role: 'assistant',
-          timestamp: new Date().toISOString(),
-          metadata: {
-            agent: agent.id,
-            gender: agent.gender
-          }
-        };
-
-        // Update conversation with assistant message
-        const finalConversation = {
-          ...updatedConversation,
-          messages: [...updatedConversation.messages, assistantMessage],
-          updatedAt: new Date().toISOString()
-        };
-
-        setCurrentConversation(finalConversation);
-
-        // Update conversations array
-        setConversations(prev =>
-          prev.map(c => c.id === finalConversation.id ? finalConversation : c)
-        );
+        const { conversation: finalConversation, responseContent } =
+          await streamAssistantReply(
+            updatedConversation,
+            updatedConversation.messages,
+            agent.systemPrompt,
+            { agent: agent.id, gender: agent.gender },
+          );
 
         // Track assistant message received
         try {
