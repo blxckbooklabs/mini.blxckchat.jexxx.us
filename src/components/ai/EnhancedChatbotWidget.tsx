@@ -140,7 +140,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-6 right-6 z-[120] flex flex-col bg-white rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] overflow-hidden border border-border/20"
+            className="fixed bottom-6 right-6 z-[120] flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] overflow-hidden border border-border/20"
           >
             {/* Header */}
             <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center">
@@ -229,7 +229,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 
                 {/* Conversation Menu */}
                 {showConversationMenu === conv.id && (
-                  <div className="absolute top-8 left-0 z-10 bg-white rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border">
+                  <div className="absolute top-8 left-0 z-10 bg-card text-foreground rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border border-border/40">
                     <button 
                       className="px-3 py-2 hover:bg-gray-100 w-full text-left text-sm"
                       onClick={() => handleRenameConversation(conv.id, conv.title)}
@@ -301,7 +301,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
           </div>
 
           {/* Input Area */}
-          <form onSubmit={handleSendMessage} className="border-t p-4 flex bg-white z-10">
+          <form onSubmit={handleSendMessage} className="border-t border-border/30 p-4 flex bg-card z-10">
             <input
               type="text"
               value={message}

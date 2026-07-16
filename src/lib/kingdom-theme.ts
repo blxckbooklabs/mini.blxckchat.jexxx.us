@@ -88,6 +88,13 @@ export function parseKingdomTheme(value: string | null | undefined): KingdomThem
   return null;
 }
 
+export const KINGDOM_THEME_CYCLE: KingdomTheme[] = ['light', 'dark', 'system'];
+
+export function nextKingdomTheme(current: KingdomTheme): KingdomTheme {
+  const index = KINGDOM_THEME_CYCLE.indexOf(current);
+  return KINGDOM_THEME_CYCLE[(index + 1) % KINGDOM_THEME_CYCLE.length];
+}
+
 function readLegacyTheme(): KingdomTheme | null {
   if (typeof window === 'undefined') return null;
 

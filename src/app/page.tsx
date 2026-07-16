@@ -3,6 +3,7 @@ import { UserButton } from '@clerk/nextjs';
 import { CrtOverlay } from '@/components/crt-overlay';
 import { ShootingStars } from '@/components/decorations/shooting-stars';
 import { StarBackground } from '@/components/decorations/star-background';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function Home() {
   return (
@@ -15,7 +16,8 @@ export default function Home() {
         <ShootingStars />
       </div>
 
-      <div className="fixed top-6 right-6 z-50">
+      <div className="fixed top-6 right-6 z-50 flex items-center space-x-4">
+        <ThemeToggle />
         <UserButton />
       </div>
 
