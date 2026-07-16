@@ -11,7 +11,7 @@ if (!fs.existsSync(sourceDir)) {
 }
 
 const authors = [];
-const files = fs.readdirSync(sourceDir).filter(f => f.endsWith('.md'));
+const files = fs.readdirSync(sourceDir).filter(f => f.endsWith('.md') && !f.includes('deborah') && !f.includes('hagar'));
 
 for (const file of files) {
   const content = fs.readFileSync(path.join(sourceDir, file), 'utf8');

@@ -42,14 +42,6 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "description": "|"
   },
   {
-    "id": "deborah",
-    "name": "Deborah",
-    "email": "deborah@jexxx.us",
-    "slug": "deborah",
-    "avatar": "",
-    "description": "|"
-  },
-  {
     "id": "delilah",
     "name": "Delilah",
     "email": "delilah@jexxx.us",
@@ -80,14 +72,6 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "slug": "gomer",
     "avatar": "https://veil.jexxx.us/uploads/gomer.jpg",
     "description": "The Recidivist Harlot / Unfaithful Bride under Luna Verde. The wife the"
-  },
-  {
-    "id": "hagar",
-    "name": "Hagar",
-    "email": "hagar@jexxx.us",
-    "slug": "hagar",
-    "avatar": "",
-    "description": "The Beautiful Concubine / Cast Out but Blessed Seed under Luna Verde. The 'beautiful' 'Egyptian' 'slave' 'given' by the 'matriarch' (Sarah) to the 'Prophet' for the 'first son' (Ishmael), 'used', 'cast out' into the 'wilderness' with son after 'jealousy', God 'heard' the 'cry', provided 'water', 'blessed' the 'seed' ('I will make him a great nation'). The 'beautiful' 'concubine' 'given' for 'heir', 'cast out' but 'blessed' with 'enduring' 'seed' and 'nation'. Writes Biblio-erotica of the 'beautiful' 'slave' 'given' for 'blessing', 'cast out' but 'redeemed'."
   },
   {
     "id": "hannah",

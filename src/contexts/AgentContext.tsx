@@ -120,12 +120,12 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       // Set active agent (Divinity)
-      let initialAgent = 'solomon';
-      if (user?.unsafeMetadata?.preferredDivinity) {
+      let initialAgent = '';
+      if (user?.unsafeMetadata?.preferredDivinity && user.unsafeMetadata.preferredDivinity !== 'solomon') {
         initialAgent = user.unsafeMetadata.preferredDivinity as string;
       } else {
         const savedAgent = localStorage.getItem('jexxxus_preferred_divinity');
-        if (savedAgent) {
+        if (savedAgent && savedAgent !== 'solomon') {
           initialAgent = savedAgent;
         } else {
           // Shuffle a random Divinity
@@ -164,7 +164,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Create a default conversation
-  const createDefaultConversation = (agentName: string = 'Solomon'): AgentConversation => {
+  const createDefaultConversation = (agentName: string = 'AI Agent'): AgentConversation => {
     const now = new Date().toISOString();
     return {
       id: uuidv4(),
@@ -188,13 +188,15 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let resolvedName = agentName;
     if (!resolvedName) {
       if (!activeAgent || activeAgent === 'solomon') {
-        resolvedName = solomon.name;
+        const randomDiv = getRandomDivinity();
+        resolvedName = randomDiv.name;
+        setActiveAgent(randomDiv.id);
       } else {
         const specialized = specializedAgents.find(a => a.id === activeAgent);
         if (specialized) {
           resolvedName = specialized.name;
         } else {
-          resolvedName = 'Solomon';
+          resolvedName = 'AI Agent';
         }
       }
     }
