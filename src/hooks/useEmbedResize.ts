@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import {
   MINI_EMBED_CLOSED_SIZE,
   MINI_EMBED_OPEN_SIZE,
@@ -12,8 +12,9 @@ const CLOSE_ANIMATION_MS = 280;
 /**
  * Expand the parent iframe before the panel opens; shrink after close animation ends.
  */
+/** Expand host iframe before paint when opening. */
 export function useEmbedSizeReporter(isEmbed: boolean, isOpen: boolean): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isEmbed || typeof window === 'undefined' || window.parent === window) return;
 
     if (isOpen) {
@@ -22,8 +23,12 @@ export function useEmbedSizeReporter(isEmbed: boolean, isOpen: boolean): void {
         MINI_EMBED_OPEN_SIZE.width,
         MINI_EMBED_OPEN_SIZE.height,
       );
-      return undefined;
     }
+  }, [isEmbed, isOpen]);
+
+  useEffect(() => {
+    if (!isEmbed || typeof window === 'undefined' || window.parent === window) return;
+    if (isOpen) return undefined;
 
     const shrink = () => {
       postEmbedDimensions(

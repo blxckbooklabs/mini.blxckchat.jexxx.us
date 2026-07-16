@@ -11,6 +11,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
 import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
+import { MINI_EMBED_OPEN_SIZE } from '../../lib/embed-constants';
+import { postEmbedDimensions } from '../../lib/embed-bridge';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -168,6 +170,17 @@ export const EnhancedChatbotWidget: React.FC = () => {
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : { initial: { opacity: 0, scale: 0.8 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.8 } };
 
+  const handleOpenWidget = () => {
+    if (isEmbed) {
+      postEmbedDimensions(
+        'open',
+        MINI_EMBED_OPEN_SIZE.width,
+        MINI_EMBED_OPEN_SIZE.height,
+      );
+    }
+    toggleChatWidget();
+  };
+
   return (
     <div
       className={
@@ -185,7 +198,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
             exit={bubbleMotion.exit}
             transition={{ duration: 0.2 }}
             className={`${dockClass} cursor-pointer`}
-            onClick={toggleChatWidget}
+            onClick={handleOpenWidget}
           >
             <div className="bg-pink-500 text-white rounded-full p-4 shadow-lg hover:bg-pink-600 transition-colors">
               <ChatCircleIcon className="w-6 h-6" />
