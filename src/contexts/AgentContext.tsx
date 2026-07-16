@@ -27,7 +27,7 @@ interface MiniByokSettings {
 }
 
 // Context type combining state and actions
-type AgentContextType = AgentState & AgentActions;
+type AgentContextType = AgentState & AgentActions & { refreshByok: () => Promise<void> };
 
 // Default solomon agent configuration
 const defaultSolomonAgent: SolomonAgent = {
@@ -76,6 +76,9 @@ const AgentContext = createContext<AgentContextType>({
     mostUsedAgent: null
   }),
 
+  // BYOK refresh
+  refreshByok: async () => { },
+
   // Dating profile specific actions
   getDatingProfileAgentsByGender: () => [],
   selectDatingProfileAgent: () => { }
@@ -88,7 +91,7 @@ export const useAgent = () => useContext(AgentContext);
 export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Get Clerk user for persistence of preferred Divinity and API key
   const { user } = useUser();
-  const { userId, isSignedIn } = useAuth();
+  const { userId, isSignedIn, getToken } = useAuth();
 
   // State initialization
   const [solomon] = useState<SolomonAgent>(defaultSolomonAgent);
@@ -105,32 +108,33 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Real Clerk userId for persistence (falls back to static key for anon)
   const currentUserId = userId ?? 'current-user';
 
-  // Fetch BYOK settings from BLXCKCHAT (same Clerk session, shared jexxx.us cookies)
-  useEffect(() => {
+  // Fetch BYOK settings from BLXCKCHAT using Clerk Bearer token (works cross-subdomain)
+  const fetchByok = useCallback(async () => {
     if (!isSignedIn) { setByokSettings(null); return; }
-    const fetchByok = async () => {
-      try {
-        const res = await fetch('https://blxckchat.jexxx.us/api/user-settings', {
-          method: 'GET',
-          credentials: 'include',
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        const settings = data.settings;
-        if (!settings?.activeProvider || !settings?.providersConfig) return;
-        const provCfg = settings.providersConfig[settings.activeProvider];
-        if (!provCfg?.apiKey) return;
-        setByokSettings({
-          activeProvider: settings.activeProvider as AIProvider,
-          apiKey: provCfg.apiKey,
-          model: provCfg.model,
-        });
-      } catch (e) {
-        console.error('[Mini] Failed to fetch BLXCKCHAT BYOK settings:', e);
-      }
-    };
-    void fetchByok();
-  }, [isSignedIn]);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetch('https://blxckchat.jexxx.us/api/user-settings', {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const settings = data.settings;
+      if (!settings?.activeProvider || !settings?.providersConfig) return;
+      const provCfg = settings.providersConfig[settings.activeProvider];
+      if (!provCfg?.apiKey) return;
+      setByokSettings({
+        activeProvider: settings.activeProvider as AIProvider,
+        apiKey: provCfg.apiKey,
+        model: provCfg.model,
+      });
+    } catch (e) {
+      console.error('[Mini] Failed to fetch BLXCKCHAT BYOK settings:', e);
+    }
+  }, [isSignedIn, getToken]);
+
+  useEffect(() => { void fetchByok(); }, [fetchByok]);
 
   // Add notification helper function
   const showNotification = (notification: { type: string; message: string; duration: number }) => {
@@ -383,7 +387,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key at [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) to continue.",
+          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
           role: 'assistant',
           timestamp: new Date().toISOString()
         };
@@ -522,7 +526,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key at [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) to continue.",
+          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
           role: 'assistant',
           timestamp: new Date().toISOString()
         };
@@ -673,7 +677,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setIsLoading(false);
         const errorMsg: AgentMessage = {
           id: uuidv4(),
-          content: "Welcome! To chat with me, please set up your API key at [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) to continue.",
+          content: "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.",
           role: 'assistant',
           timestamp: new Date().toISOString()
         };
@@ -1005,6 +1009,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Analytics actions
     getAgentUsageStats,
+
+    // BYOK refresh (callable from settings icon in widget)
+    refreshByok: fetchByok,
 
     // Dating profile specific actions
     getDatingProfileAgentsByGender: (gender: Gender) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useAgent } from '../../contexts/AgentContext';
 import { ChatCircleIcon } from './ChatCircleIcon';
 import { AgentAvatar } from './AgentAvatar';
@@ -14,6 +15,9 @@ const MessageBubble = React.lazy(() =>
     default: module.MessageBubble 
   }))
 );
+
+// Settings link URL
+const BLXCKCHAT_SETTINGS_URL = 'https://blxckchat.jexxx.us/chat';
 
 export const EnhancedChatbotWidget: React.FC = () => {
   const {
@@ -31,7 +35,8 @@ export const EnhancedChatbotWidget: React.FC = () => {
     selectConversation,
     deleteConversation,
     renameConversation,
-    saveCurrentConversation
+    saveCurrentConversation,
+    refreshByok,
   } = useAgent();
 
   const { isSignedIn } = useAuth();
@@ -40,24 +45,21 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
-  const [showConversationMenu, setShowConversationMenu] = useState<string | null>(null);
+
+  // Conversation CRUD state
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const menuRef = useRef<HTMLDivElement>(null);
-  
+
   // Ref for auto-scrolling chat
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Handle sending a message
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!message.trim()) return;
-    
-    // Show typing indicator immediately
     setIsTyping(true);
-    
-    // Determine which agent to send the message to
     try {
       if (!activeAgent || activeAgent === 'solomon') {
         await sendMessageToSolomon(message);
@@ -65,72 +67,66 @@ export const EnhancedChatbotWidget: React.FC = () => {
         await sendMessageToSpecializedAgent(activeAgent, message);
       }
     } finally {
-      // Ensure typing indicator is removed even if there's an error
       setIsTyping(false);
     }
-    
-    // Clear the input field
     setMessage('');
   };
 
-  // Removed unused handleAgentSelect function
-
   // Get current agent info
   const getCurrentAgent = () => {
-    if (!activeAgent || activeAgent === 'solomon') {
-      return solomon;
-    }
+    if (!activeAgent || activeAgent === 'solomon') return solomon;
     return specializedAgents.find(a => a.id === activeAgent);
   };
 
-  // Toggle conversation menu
-  const toggleConversationMenu = (conversationId: string | null) => {
-    setShowConversationMenu(prev => prev === conversationId ? null : conversationId);
+  // Open the three-dot dropdown using a portal anchored to the button position
+  const handleOpenMenu = (e: React.MouseEvent<HTMLButtonElement>, convId: string) => {
+    e.stopPropagation();
+    if (openMenuId === convId) { setOpenMenuId(null); return; }
+    const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+    setMenuPos({ top: rect.bottom + 4, left: rect.left });
+    setOpenMenuId(convId);
   };
 
-  // Handle conversation deletion
+  // Close menu on outside click
+  const handleGlobalClick = useCallback(() => setOpenMenuId(null), []);
+  useEffect(() => {
+    if (openMenuId) {
+      document.addEventListener('mousedown', handleGlobalClick);
+      return () => document.removeEventListener('mousedown', handleGlobalClick);
+    }
+  }, [openMenuId, handleGlobalClick]);
+
+  // Conversation actions
   const handleDeleteConversation = async (conversationId: string) => {
-    if (window.confirm('Are you sure you want to delete this conversation?')) {
+    setOpenMenuId(null);
+    if (window.confirm('Delete this conversation?')) {
       await deleteConversation(conversationId);
-      setShowConversationMenu(null);
     }
   };
 
-  // Handle conversation rename — starts inline edit mode
   const handleStartRename = (conversationId: string, currentTitle: string) => {
+    setOpenMenuId(null);
     setRenamingId(conversationId);
     setRenameValue(currentTitle);
-    setShowConversationMenu(null);
   };
 
-  // Commit rename
   const handleCommitRename = (conversationId: string) => {
     if (renameValue.trim()) renameConversation(conversationId, renameValue.trim());
     setRenamingId(null);
   };
 
-  // Save current conversation
-  const handleSaveConversation = async () => {
-    await saveCurrentConversation();
+  // Open BLXCKCHAT settings and refresh BYOK on return
+  const handleOpenSettings = () => {
+    window.open(BLXCKCHAT_SETTINGS_URL, '_blank', 'noopener');
+    // Re-fetch settings after a short delay so user has time to save
+    setTimeout(() => { void refreshByok(); }, 3000);
   };
-
-  // Click-outside to dismiss menu
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setShowConversationMenu(null);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [currentConversation?.messages]);
 
-  // Get current agent details
   const currentAgent = getCurrentAgent();
   const agentName = currentAgent?.name || 'AI Agent';
   const agentAvatar = currentAgent?.avatar;
@@ -139,7 +135,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
     <>
       <AnimatePresence>
         {!isOpen ? (
-          <motion.div 
+          <motion.div
             key="chat-icon"
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -153,7 +149,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
             </div>
           </motion.div>
         ) : (
-          <motion.div 
+          <motion.div
             key="chat-widget"
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -162,221 +158,227 @@ export const EnhancedChatbotWidget: React.FC = () => {
             className="fixed bottom-6 right-6 z-[120] flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] overflow-hidden border border-border/20"
           >
             {/* Header */}
-            <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center">
-              <div className="flex items-center cursor-pointer" onClick={() => setShowAgentSelector(true)}>
-                <AgentAvatar 
-                  src={agentAvatar}
-                  name={agentName}
-                  size="sm"
-                />
+            <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center flex-shrink-0">
+              <div
+                className="flex items-center cursor-pointer"
+                onClick={() => setShowAgentSelector(true)}
+              >
+                <AgentAvatar src={agentAvatar} name={agentName} size="sm" />
                 <h3 className="font-semibold ml-2">{agentName}</h3>
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
               </div>
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={createNewConversation}
-            className="p-2 rounded-full hover:bg-primary-dark transition-colors" 
-            title="New conversation"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
-            </svg>
-          </button>
-          <button
-            onClick={toggleChatWidget}
-            className="p-2 rounded-full hover:bg-primary-dark transition-colors"
-            title="Close"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {/* Agent Selector Modal */}
-      <AnimatePresence>
-        {showAgentSelector && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center backdrop-blur-sm"
-            onClick={() => setShowAgentSelector(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 15, opacity: 0 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.95, y: 15, opacity: 0 }}
-              transition={{ type: "spring", duration: 0.3 }}
-              className="relative"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <EnhancedAgentSelector onClose={() => setShowAgentSelector(false)} />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {!isSignedIn ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
-          <ChatCircleIcon className="w-16 h-16 text-pink-500 mb-2 opacity-80" />
-          <h3 className="text-xl font-semibold text-foreground">Sign in to access BLXCKCHAT</h3>
-          <p className="text-muted-foreground text-sm max-w-[250px]">
-            Log in to chat with Divinities and explore the JEXXXUS ecosystem.
-          </p>
-          <SignInButton mode="modal" forceRedirectUrl="https://blxckchat.jexxx.us/chat">
-            <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
-              Sign Up / Sign In
-            </button>
-          </SignInButton>
-        </div>
-      ) : (
-        <>
-          {/* Conversation Selector */}
-          <div className="border-b p-2 flex space-x-1 overflow-x-auto hide-scrollbar" ref={menuRef}>
-            {conversations.map(conv => (
-              <div key={conv.id} className="relative flex items-center">
-                {/* Conversation select pill */}
-                {renamingId === conv.id ? (
-                  <input
-                    autoFocus
-                    value={renameValue}
-                    onChange={e => setRenameValue(e.target.value)}
-                    onBlur={() => handleCommitRename(conv.id)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') handleCommitRename(conv.id);
-                      if (e.key === 'Escape') setRenamingId(null);
-                    }}
-                    className="px-3 py-1 rounded-full text-sm bg-pink-500 text-white border-transparent outline-none w-36"
-                  />
-                ) : (
-                  <button
-                    onClick={() => selectConversation(conv.id)}
-                    className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border border-border/30 ${
-                      currentConversation?.id === conv.id
-                        ? 'bg-pink-500 text-white border-transparent'
-                        : 'bg-muted hover:bg-muted/80 text-foreground'
-                    }`}
-                  >
-                    {conv.title}
-                  </button>
-                )}
-
-                {/* Three-dot CRUD button — sibling to pill, not inside it */}
+              <div className="flex items-center space-x-1">
+                {/* Settings icon → BLXCKCHAT settings */}
                 <button
-                  className="ml-0.5 p-1 hover:bg-muted rounded-full flex-shrink-0"
-                  title="Conversation options"
-                  onClick={e => {
-                    e.stopPropagation();
-                    toggleConversationMenu(conv.id);
-                  }}
+                  onClick={handleOpenSettings}
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  title="API settings (BYOK) — opens blxckchat.jexxx.us/chat"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-muted-foreground" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 </button>
-
-                {/* Dropdown menu */}
-                {showConversationMenu === conv.id && (
-                  <div className="absolute top-8 left-0 z-10 bg-card text-foreground rounded-lg shadow-lg py-1 min-w-[120px] animate-fade-in border border-border/40">
-                    <button 
-                      className="px-3 py-2 hover:bg-muted w-full text-left text-sm text-foreground"
-                      onClick={() => handleStartRename(conv.id, conv.title)}
-                    >
-                      Rename
-                    </button>
-                    <button 
-                      className="px-3 py-2 hover:bg-muted w-full text-left text-sm text-red-500"
-                      onClick={() => handleDeleteConversation(conv.id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                )}
+                {/* New conversation */}
+                <button
+                  onClick={() => createNewConversation()}
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  title="New conversation"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+                  </svg>
+                </button>
+                {/* Close */}
+                <button
+                  onClick={toggleChatWidget}
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  title="Close"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
               </div>
-            ))}
-          </div>
+            </div>
 
-          {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {currentConversation?.messages.map(msg => (
-              <React.Suspense 
-                key={msg.id} 
-                fallback={
-                  <div className="flex items-center space-x-2 p-4">
-                    <div className="animate-pulse flex space-x-1">
-                      <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                      <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                      <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+            {/* Agent Selector Modal */}
+            <AnimatePresence>
+              {showAgentSelector && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center backdrop-blur-sm"
+                  onClick={() => setShowAgentSelector(false)}
+                >
+                  <motion.div
+                    initial={{ scale: 0.95, y: 15, opacity: 0 }}
+                    animate={{ scale: 1, y: 0, opacity: 1 }}
+                    exit={{ scale: 0.95, y: 15, opacity: 0 }}
+                    transition={{ type: "spring", duration: 0.3 }}
+                    className="relative"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <EnhancedAgentSelector onClose={() => setShowAgentSelector(false)} />
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {!isSignedIn ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                <ChatCircleIcon className="w-16 h-16 text-pink-500 mb-2 opacity-80" />
+                <h3 className="text-xl font-semibold text-foreground">Sign in to access BLXCKCHAT</h3>
+                <p className="text-muted-foreground text-sm max-w-[250px]">
+                  Log in to chat with Divinities and explore the JEXXXUS ecosystem.
+                </p>
+                <SignInButton mode="modal" forceRedirectUrl={BLXCKCHAT_SETTINGS_URL}>
+                  <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
+                    Sign Up / Sign In
+                  </button>
+                </SignInButton>
+              </div>
+            ) : (
+              <>
+                {/* Conversation Tab Bar — overflow-x-auto but no overflow-y clip so dropdowns escape */}
+                <div className="border-b border-border/20 px-2 pt-2 flex items-center gap-1 overflow-x-auto flex-shrink-0" style={{ overflowY: 'visible' }}>
+                  {conversations.map(conv => (
+                    <div key={conv.id} className="flex items-center gap-0.5 flex-shrink-0">
+                      {renamingId === conv.id ? (
+                        <input
+                          autoFocus
+                          value={renameValue}
+                          onChange={e => setRenameValue(e.target.value)}
+                          onBlur={() => handleCommitRename(conv.id)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') handleCommitRename(conv.id);
+                            if (e.key === 'Escape') setRenamingId(null);
+                          }}
+                          className="px-3 py-1 rounded-full text-sm bg-pink-500 text-white outline-none w-32 mb-1"
+                        />
+                      ) : (
+                        <button
+                          onClick={() => selectConversation(conv.id)}
+                          className={`px-3 py-1 mb-1 rounded-full text-sm whitespace-nowrap border transition-colors ${
+                            currentConversation?.id === conv.id
+                              ? 'bg-pink-500 text-white border-transparent'
+                              : 'bg-muted hover:bg-muted/80 text-foreground border-border/30'
+                          }`}
+                        >
+                          {conv.title}
+                        </button>
+                      )}
+                      {/* Three-dot button — portal anchored so it escapes overflow */}
+                      <button
+                        className="mb-1 p-1 rounded-full hover:bg-muted text-muted-foreground flex-shrink-0 transition-colors"
+                        title="Rename or delete"
+                        onMouseDown={e => handleOpenMenu(e, conv.id)}
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" />
+                        </svg>
+                      </button>
                     </div>
-                  </div>
-                }
-              >
-                <MessageBubble
-                  message={msg}
-                  agentName={msg.role === 'assistant' ? agentName : 'You'}
-                  agentAvatar={msg.role === 'assistant' ? agentAvatar : undefined}
-                />
-              </React.Suspense>
-            ))}
-            
-            {/* Typing indicator */}
-            {isTyping && (
-              <React.Suspense fallback={
-                <div className="flex items-center space-x-2 p-4">
-                  <div className="animate-pulse flex space-x-1">
-                    <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                    <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                    <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                  </div>
+                  ))}
                 </div>
-              }>
-                <MessageBubble
-                  message={{
-                    id: 'typing-indicator',
-                    content: '',
-                    role: 'assistant',
-                    timestamp: new Date().toISOString()
-                  }}
-                  agentName={agentName}
-                  agentAvatar={agentAvatar}
-                  isTyping={true}
-                />
-              </React.Suspense>
-            )}
-            
-            {/* Auto-scroll anchor */}
-            <div ref={messagesEndRef} />
-          </div>
 
-          {/* Input Area */}
-          <form onSubmit={handleSendMessage} className="border-t border-border/30 p-4 flex bg-card z-10">
-            <input
-              type="text"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Type your message..."
-              className="flex-1 border border-border/30 rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50"
-              disabled={isLoading || isTyping}
-            />
-            <button
-              type="submit"
-              className="bg-pink-500 text-white rounded-r-lg px-4 py-2 hover:bg-pink-600 transition-colors disabled:bg-gray-400"
-              disabled={!message.trim() || isLoading || isTyping}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
-              </svg>
-            </button>
-          </form>
-        </>
-      )}
+                {/* Chat Messages */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+                  {currentConversation?.messages.map(msg => (
+                    <React.Suspense
+                      key={msg.id}
+                      fallback={
+                        <div className="flex items-center space-x-2 p-4">
+                          <div className="animate-pulse flex space-x-1">
+                            <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                            <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                            <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                          </div>
+                        </div>
+                      }
+                    >
+                      <MessageBubble
+                        message={msg}
+                        agentName={msg.role === 'assistant' ? agentName : 'You'}
+                        agentAvatar={msg.role === 'assistant' ? agentAvatar : undefined}
+                      />
+                    </React.Suspense>
+                  ))}
+
+                  {/* Typing indicator */}
+                  {isTyping && (
+                    <React.Suspense fallback={null}>
+                      <MessageBubble
+                        message={{
+                          id: 'typing-indicator',
+                          content: '',
+                          role: 'assistant',
+                          timestamp: new Date().toISOString()
+                        }}
+                        agentName={agentName}
+                        agentAvatar={agentAvatar}
+                        isTyping={true}
+                      />
+                    </React.Suspense>
+                  )}
+
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Input Area */}
+                <form onSubmit={handleSendMessage} className="border-t border-border/30 p-4 flex bg-card z-10 flex-shrink-0">
+                  <input
+                    type="text"
+                    value={message}
+                    onChange={e => setMessage(e.target.value)}
+                    placeholder="Type your message…"
+                    className="flex-1 border border-border/30 rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm"
+                    disabled={isLoading || isTyping}
+                  />
+                  <button
+                    type="submit"
+                    className="bg-pink-500 text-white rounded-r-lg px-4 py-2 hover:bg-pink-600 transition-colors disabled:bg-gray-400"
+                    disabled={!message.trim() || isLoading || isTyping}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </form>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Portal-based dropdown menu — renders at document.body level to escape all overflow clipping */}
+      {openMenuId && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed z-[200] bg-card border border-border/40 rounded-lg shadow-xl py-1 min-w-[130px]"
+          style={{ top: menuPos.top, left: menuPos.left }}
+          onMouseDown={e => e.stopPropagation()}
+        >
+          <button
+            className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+            onMouseDown={() => {
+              const conv = conversations.find(c => c.id === openMenuId);
+              if (conv) handleStartRename(conv.id, conv.title);
+            }}
+          >
+            ✏️ Rename
+          </button>
+          <button
+            className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-muted transition-colors"
+            onMouseDown={() => handleDeleteConversation(openMenuId)}
+          >
+            🗑 Delete
+          </button>
+        </div>,
+        document.body
+      )}
     </>
   );
 };
