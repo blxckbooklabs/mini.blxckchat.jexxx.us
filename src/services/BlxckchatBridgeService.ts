@@ -1,5 +1,6 @@
 import { AgentConversation, AgentMessage } from '../types/ai-agent';
 import { blxckchatApiUrl } from '../lib/blxckchat-api-url';
+import { pickCanonicalDivinityProject } from '../lib/divinity-projects';
 
 type BlxckchatMessage = {
   id: string;
@@ -84,6 +85,8 @@ function chatToConversation(chat: BlxckchatChat, projectId: string, agentId: str
 }
 
 export class BlxckchatBridgeService {
+  private projectEnsureLocks = new Map<string, Promise<BlxckchatProject | null>>();
+
   async fetchProjects(token: string): Promise<BlxckchatProject[]> {
     const res = await fetch(blxckchatApiUrl('/api/projects'), {
       headers: authHeaders(token),
@@ -97,15 +100,38 @@ export class BlxckchatBridgeService {
     return res.json();
   }
 
+  findAgentProject(
+    projects: BlxckchatProject[],
+    agentName: string,
+  ): BlxckchatProject | undefined {
+    return pickCanonicalDivinityProject(projects, agentName);
+  }
+
   async ensureAgentProject(
     token: string,
     agentName: string,
     customInstructions = '',
   ): Promise<BlxckchatProject | null> {
+    const lockKey = agentName.trim().toLowerCase();
+    const inFlight = this.projectEnsureLocks.get(lockKey);
+    if (inFlight) return inFlight;
+
+    const promise = this.ensureAgentProjectImpl(token, agentName, customInstructions);
+    this.projectEnsureLocks.set(lockKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.projectEnsureLocks.delete(lockKey);
+    }
+  }
+
+  private async ensureAgentProjectImpl(
+    token: string,
+    agentName: string,
+    customInstructions = '',
+  ): Promise<BlxckchatProject | null> {
     const projects = await this.fetchProjects(token);
-    const existing = projects.find(
-      (p) => p.title.trim().toLowerCase() === agentName.trim().toLowerCase(),
-    );
+    const existing = this.findAgentProject(projects, agentName);
     if (existing) return existing;
 
     const res = await fetch(blxckchatApiUrl('/api/projects'), {
@@ -126,9 +152,10 @@ export class BlxckchatBridgeService {
     token: string,
     agentName: string,
     agentId: string,
-    systemPrompt = '',
+    _systemPrompt = '',
   ): Promise<AgentConversation[]> {
-    const project = await this.ensureAgentProject(token, agentName, systemPrompt);
+    const projects = await this.fetchProjects(token);
+    const project = this.findAgentProject(projects, agentName);
     if (!project) return [];
 
     let chats = project.chats;
