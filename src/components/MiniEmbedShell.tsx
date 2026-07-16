@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-/** Transparent full-viewport shell — widget keeps standalone fixed bottom-6/right-6 layout. */
+/** Transparent shell sized by parent iframe; widget anchors bottom-right inside. */
 export function MiniEmbedShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.add('mini-embed');
@@ -12,7 +12,7 @@ export function MiniEmbedShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed inset-0 h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-visible bg-transparent">
       {children}
     </div>
   );

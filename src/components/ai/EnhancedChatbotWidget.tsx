@@ -9,6 +9,8 @@ import { EnhancedAgentSelector } from './EnhancedAgentSelector';
 import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
+import { useEmbedMode } from '../../contexts/EmbedModeContext';
+import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -144,8 +146,22 @@ export const EnhancedChatbotWidget: React.FC = () => {
     ),
   );
 
+  const isEmbed = useEmbedMode();
+  const embedAnchorRef = useRef<HTMLDivElement>(null);
+  useEmbedSizeReporter(embedAnchorRef, [isOpen, showAgentSelector, isEmbed]);
+
+  const dockClass = isEmbed
+    ? 'relative z-[120]'
+    : 'fixed bottom-6 right-6 z-[120]';
+  const overlayClass = isEmbed
+    ? 'absolute inset-0 z-[130]'
+    : 'fixed inset-0 z-[130]';
+
   return (
-    <>
+    <div
+      ref={embedAnchorRef}
+      className={isEmbed ? 'absolute bottom-0 right-0 z-[120]' : 'contents'}
+    >
       <AnimatePresence>
         {!isOpen ? (
           <motion.div
@@ -154,7 +170,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
             transition={{ duration: 0.2 }}
-            className="pointer-events-auto fixed bottom-6 right-6 z-[120] cursor-pointer"
+            className={`${dockClass} cursor-pointer`}
             onClick={toggleChatWidget}
           >
             <div className="bg-pink-500 text-white rounded-full p-4 shadow-lg hover:bg-pink-600 transition-colors">
@@ -168,7 +184,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="pointer-events-auto fixed bottom-6 right-6 z-[120] flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] max-h-[calc(100vh-4rem)] overflow-hidden border border-border/20"
+            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] ${
+              isEmbed ? 'max-h-[32rem]' : 'max-h-[calc(100vh-4rem)]'
+            } overflow-hidden border border-border/20`}
           >
             {/* Header */}
             <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center flex-shrink-0">
@@ -224,7 +242,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="pointer-events-auto fixed inset-0 bg-black/40 z-[130] flex items-center justify-center backdrop-blur-sm"
+                  className={`${overlayClass} bg-black/40 flex items-center justify-center backdrop-blur-sm`}
                   onClick={() => setShowAgentSelector(false)}
                 >
                   <motion.div
@@ -377,7 +395,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
       {/* Portal-based dropdown menu — renders at document.body level to escape all overflow clipping */}
       {openMenuId && typeof document !== 'undefined' && createPortal(
         <div
-          className="pointer-events-auto fixed z-[200] bg-card border border-border/40 rounded-lg shadow-xl py-1 min-w-[130px]"
+          className="fixed z-[200] bg-card border border-border/40 rounded-lg shadow-xl py-1 min-w-[130px]"
           style={{ top: menuPos.top, left: menuPos.left }}
           onMouseDown={e => e.stopPropagation()}
         >
@@ -399,6 +417,6 @@ export const EnhancedChatbotWidget: React.FC = () => {
         </div>,
         document.body
       )}
-    </>
+    </div>
   );
 };
