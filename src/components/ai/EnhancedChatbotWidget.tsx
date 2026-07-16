@@ -6,7 +6,7 @@ import { useAgent } from '../../contexts/AgentContext';
 import { ChatCircleIcon } from './ChatCircleIcon';
 import { AgentAvatar } from './AgentAvatar';
 import { EnhancedAgentSelector } from './EnhancedAgentSelector';
-import { useAuth, useUser, SignInButton } from '@clerk/nextjs';
+import { useAuth, useUser, useClerk } from '@clerk/nextjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService';
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
@@ -47,6 +47,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const { isSignedIn } = useAuth();
   const { user } = useUser();
+  const { openSignIn } = useClerk();
 
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
@@ -372,11 +373,18 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     Sign In / Sign Up
                   </button>
                 ) : (
-                  <SignInButton mode="modal">
-                    <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
-                      Sign In / Sign Up
-                    </button>
-                  </SignInButton>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isOpen) {
+                        toggleChatWidget();
+                      }
+                      void openSignIn();
+                    }}
+                    className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors"
+                  >
+                    Sign In / Sign Up
+                  </button>
                 )}
               </div>
             ) : (
