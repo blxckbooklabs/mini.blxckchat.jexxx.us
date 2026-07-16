@@ -1,6 +1,5 @@
 import { AgentConversation, AgentMessage } from '../types/ai-agent';
-
-const BLXCKCHAT_API = 'https://blxckchat.jexxx.us';
+import { blxckchatApiUrl } from '../lib/blxckchat-api-url';
 
 type BlxckchatMessage = {
   id: string;
@@ -75,7 +74,7 @@ function chatToConversation(chat: BlxckchatChat, projectId: string, agentId: str
 
 export class BlxckchatBridgeService {
   async fetchProjects(token: string): Promise<BlxckchatProject[]> {
-    const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
+    const res = await fetch(blxckchatApiUrl('/api/projects'), {
       headers: authHeaders(token),
       mode: 'cors',
     });
@@ -98,7 +97,7 @@ export class BlxckchatBridgeService {
     );
     if (existing) return existing;
 
-    const res = await fetch(`${BLXCKCHAT_API}/api/projects`, {
+    const res = await fetch(blxckchatApiUrl('/api/projects'), {
       method: 'POST',
       headers: authHeaders(token),
       mode: 'cors',
@@ -124,7 +123,7 @@ export class BlxckchatBridgeService {
     let chats = project.chats;
     if (!chats) {
       const res = await fetch(
-        `${BLXCKCHAT_API}/api/chats?projectId=${encodeURIComponent(project.id)}`,
+        blxckchatApiUrl(`/api/chats?projectId=${encodeURIComponent(project.id)}`),
         { headers: authHeaders(token), mode: 'cors' },
       );
       if (!res.ok) return [];
@@ -147,7 +146,7 @@ export class BlxckchatBridgeService {
     messages: AgentMessage[],
     agentId: string,
   ): Promise<AgentConversation | null> {
-    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+    const res = await fetch(blxckchatApiUrl('/api/chats'), {
       method: 'POST',
       headers: authHeaders(token),
       mode: 'cors',
@@ -170,7 +169,7 @@ export class BlxckchatBridgeService {
     conversation: AgentConversation,
   ): Promise<void> {
     if (!conversation.blxckchatChatId) return;
-    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+    const res = await fetch(blxckchatApiUrl('/api/chats'), {
       method: 'PUT',
       headers: authHeaders(token),
       mode: 'cors',
@@ -186,18 +185,20 @@ export class BlxckchatBridgeService {
   }
 
   async renameChat(token: string, chatId: string, title: string): Promise<boolean> {
-    const res = await fetch(`${BLXCKCHAT_API}/api/chats`, {
+    const res = await fetch(blxckchatApiUrl('/api/chats'), {
       method: 'PUT',
       headers: authHeaders(token),
+      mode: 'cors',
       body: JSON.stringify({ id: chatId, title }),
     });
     return res.ok;
   }
 
   async deleteChat(token: string, chatId: string): Promise<boolean> {
-    const res = await fetch(`${BLXCKCHAT_API}/api/chats?id=${encodeURIComponent(chatId)}`, {
+    const res = await fetch(blxckchatApiUrl(`/api/chats?id=${encodeURIComponent(chatId)}`), {
       method: 'DELETE',
       headers: authHeaders(token),
+      mode: 'cors',
     });
     return res.ok;
   }

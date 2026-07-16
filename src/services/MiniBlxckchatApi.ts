@@ -1,7 +1,6 @@
 import { AgentMessage } from '../types/ai-agent';
+import { blxckchatApiUrl } from '../lib/blxckchat-api-url';
 import type { AIProvider } from './SolomonAIService';
-
-const BLXCKCHAT_API = 'https://blxckchat.jexxx.us';
 
 export interface MiniByokStatus {
   authenticated: boolean;
@@ -18,7 +17,7 @@ function authHeaders(token: string) {
 }
 
 export async function fetchMiniStatus(token: string): Promise<MiniByokStatus | null> {
-  const res = await fetch(`${BLXCKCHAT_API}/api/mini/status`, {
+  const res = await fetch(blxckchatApiUrl('/api/mini/status'), {
     method: 'GET',
     headers: authHeaders(token),
     mode: 'cors',
@@ -35,7 +34,7 @@ export async function completeViaBlxckchat(
   messages: AgentMessage[],
   systemPrompt?: string,
 ): Promise<string> {
-  const res = await fetch(`${BLXCKCHAT_API}/api/mini/agent`, {
+  const res = await fetch(blxckchatApiUrl('/api/mini/agent'), {
     method: 'POST',
     headers: authHeaders(token),
     mode: 'cors',

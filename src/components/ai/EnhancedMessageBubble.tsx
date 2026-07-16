@@ -54,12 +54,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           )}
           
           {isTyping ? (
-            <div className="flex items-center space-x-2">
-              <div className="typing-indicator">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
+            <div className="flex items-center gap-1 text-lg py-0.5">
+              <span className="animate-bounce">♡</span>
+              <span className="animate-bounce" style={{ animationDelay: '0.1s' }}>💦</span>
             </div>
           ) : (
             <div className="message-content">
@@ -94,9 +91,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           )}
           
-          <div className="text-xs opacity-70 mt-1 text-right">
-            {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </div>
+          {!isTyping && (
+            <div className="text-xs opacity-70 mt-1 text-right">
+              {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </div>
+          )}
         </div>
         {isUser && (
           <div className="ml-2 flex-shrink-0">
