@@ -235,7 +235,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 <p className="text-muted-foreground text-sm max-w-[250px]">
                   Log in to chat with Divinities and explore the JEXXXUS ecosystem.
                 </p>
-                <SignInButton mode="modal" forceRedirectUrl={BLXCKCHAT_SETTINGS_URL}>
+                <SignInButton mode="modal">
                   <button className="mt-4 px-6 py-3 bg-pink-500 text-white font-medium rounded-lg shadow hover:bg-pink-600 transition-colors">
                     Sign Up / Sign In
                   </button>

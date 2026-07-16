@@ -16,20 +16,24 @@ This repository serves as a lightweight, clean, and styled mini-chat representat
 
 ### Environment Variables (Vercel → mini.blxckchat.jexxx.us)
 
-**Clerk (required — both keys or middleware returns 500)**
+**Clerk (required — no satellite / Pro plan needed)**
 
-Copy the **same production keys** from the `blxckchat.jexxx.us` Vercel project:
+Use the **same Clerk application keys** as `blxckchat.jexxx.us`. Mini hosts its own `/sign-in` and `/sign-up` pages (separate session cookie on `mini.blxckchat.jexxx.us`, same user account). Do **not** enable satellite mode.
 
 ```env
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_…
 CLERK_SECRET_KEY=sk_live_…
-NEXT_PUBLIC_CLERK_IS_SATELLITE=true
-NEXT_PUBLIC_CLERK_DOMAIN=mini.blxckchat.jexxx.us
-NEXT_PUBLIC_CLERK_SIGN_IN_URL=https://blxckchat.jexxx.us/sign-in
-NEXT_PUBLIC_CLERK_SIGN_UP_URL=https://blxckchat.jexxx.us/sign-up
 ```
 
-Also add `mini.blxckchat.jexxx.us` as a **satellite domain** in the Clerk Dashboard (Domains).
+In the Clerk Dashboard → **Paths** (or Redirect URLs), allow:
+
+- `https://mini.blxckchat.jexxx.us`
+- `https://mini.blxckchat.jexxx.us/sign-in`
+- `https://mini.blxckchat.jexxx.us/sign-up`
+
+Remove from Vercel if present: `NEXT_PUBLIC_CLERK_IS_SATELLITE`, `NEXT_PUBLIC_CLERK_DOMAIN`, and any `NEXT_PUBLIC_CLERK_SIGN_IN_URL` pointing at blxckchat (sign-in stays on Mini).
+
+Mini intentionally has **no** `middleware.ts` (same pattern as `blxckchat.jexxx.us`). Auth is client-side + Bearer JWT to BLXCKCHAT APIs.
 
 **Supabase (recommended — local conversation cache + RLS)**
 
