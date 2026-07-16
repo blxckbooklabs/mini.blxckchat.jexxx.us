@@ -1,44 +1,28 @@
 'use client';
 
-import { type RefObject, useEffect } from 'react';
+import { useEffect } from 'react';
+import {
+  MINI_EMBED_CLOSED_SIZE,
+  MINI_EMBED_OPEN_SIZE,
+} from '../lib/embed-constants';
 import { postEmbedDimensions } from '../lib/embed-bridge';
 
-const SHADOW_PAD = 16;
-
 /**
- * Measure the widget anchor and tell the parent host how large the iframe should be.
+ * Tell the parent host explicit open/closed iframe dimensions.
+ * Avoids ResizeObserver + Framer Motion scale races that clip the panel header.
  */
-export function useEmbedSizeReporter(
-  anchorRef: RefObject<HTMLElement | null>,
-  deps: readonly unknown[],
-): void {
+export function useEmbedSizeReporter(isEmbed: boolean, isOpen: boolean): void {
   useEffect(() => {
-    if (typeof window === 'undefined' || window.parent === window) return;
+    if (!isEmbed || typeof window === 'undefined' || window.parent === window) return;
 
-    const el = anchorRef.current;
-    if (!el) return;
+    const size = isOpen ? MINI_EMBED_OPEN_SIZE : MINI_EMBED_CLOSED_SIZE;
 
     const report = () => {
-      requestAnimationFrame(() => {
-        const rect = el.getBoundingClientRect();
-        const width = Math.ceil(rect.width) + SHADOW_PAD;
-        const height = Math.ceil(rect.height) + SHADOW_PAD;
-        if (width > 0 && height > 0) {
-          postEmbedDimensions(width, height);
-        }
-      });
+      postEmbedDimensions(size.width, size.height);
     };
 
     report();
-    const ro = new ResizeObserver(() => report());
-    ro.observe(el);
-    window.addEventListener('resize', report);
-    const afterMotion = window.setTimeout(report, 280);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', report);
-      window.clearTimeout(afterMotion);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- remeasure when panel opens/closes
-  }, deps);
+    const afterMotion = window.setTimeout(report, 320);
+    return () => window.clearTimeout(afterMotion);
+  }, [isEmbed, isOpen]);
 }

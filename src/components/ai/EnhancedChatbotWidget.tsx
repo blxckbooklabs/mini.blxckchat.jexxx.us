@@ -147,8 +147,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
   );
 
   const isEmbed = useEmbedMode();
-  const embedAnchorRef = useRef<HTMLDivElement>(null);
-  useEmbedSizeReporter(embedAnchorRef, [isOpen, showAgentSelector, isEmbed]);
+  useEmbedSizeReporter(isEmbed, isOpen);
 
   const dockClass = isEmbed
     ? 'relative z-[120]'
@@ -157,11 +156,16 @@ export const EnhancedChatbotWidget: React.FC = () => {
     ? 'absolute inset-0 z-[130]'
     : 'fixed inset-0 z-[130]';
 
+  const panelMotion = isEmbed
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: 20, scale: 0.95 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        exit: { opacity: 0, y: 20, scale: 0.95 },
+      };
+
   return (
-    <div
-      ref={embedAnchorRef}
-      className={isEmbed ? 'absolute bottom-0 right-0 z-[120]' : 'contents'}
-    >
+    <div className={isEmbed ? 'absolute bottom-0 right-0 z-[120]' : 'contents'}>
       <AnimatePresence>
         {!isOpen ? (
           <motion.div
@@ -180,9 +184,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
         ) : (
           <motion.div
             key="chat-widget"
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            initial={panelMotion.initial}
+            animate={panelMotion.animate}
+            exit={panelMotion.exit}
             transition={{ duration: 0.2 }}
             className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] ${
               isEmbed ? 'max-h-[32rem]' : 'max-h-[calc(100vh-4rem)]'
