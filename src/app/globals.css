@@ -1,18 +1,13 @@
 @import "tailwindcss";
 
-/* iframe embed — transparent; content anchored bottom-right inside the iframe */
+/* iframe embed — transparent full frame (ManyChat-style fixed host size) */
 html.mini-embed,
 html.mini-embed body {
   background: transparent !important;
-  overflow: visible;
-  min-height: 0 !important;
-  height: 100% !important;
-  width: 100% !important;
-}
-
-html.mini-embed body {
   margin: 0;
-  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
