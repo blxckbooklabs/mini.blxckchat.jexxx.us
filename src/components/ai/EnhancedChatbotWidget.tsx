@@ -164,15 +164,25 @@ export const EnhancedChatbotWidget: React.FC = () => {
         exit: { opacity: 0, y: 20, scale: 0.95 },
       };
 
+  const bubbleMotion = isEmbed
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : { initial: { opacity: 0, scale: 0.8 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.8 } };
+
   return (
-    <div className={isEmbed ? 'absolute bottom-0 right-0 z-[120]' : 'contents'}>
-      <AnimatePresence>
+    <div
+      className={
+        isEmbed
+          ? 'absolute inset-0 z-[120] flex flex-col items-end justify-end overflow-visible'
+          : 'contents'
+      }
+    >
+      <AnimatePresence mode={isEmbed ? 'wait' : 'sync'}>
         {!isOpen ? (
           <motion.div
             key="chat-icon"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
+            initial={bubbleMotion.initial}
+            animate={bubbleMotion.animate}
+            exit={bubbleMotion.exit}
             transition={{ duration: 0.2 }}
             className={`${dockClass} cursor-pointer`}
             onClick={toggleChatWidget}
@@ -188,8 +198,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={panelMotion.animate}
             exit={panelMotion.exit}
             transition={{ duration: 0.2 }}
-            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 h-[32rem] ${
-              isEmbed ? 'max-h-[32rem]' : 'max-h-[calc(100vh-4rem)]'
+            className={`${dockClass} flex flex-col bg-card text-foreground rounded-lg shadow-xl w-96 ${
+              isEmbed
+                ? 'h-[min(32rem,100%)] max-h-full'
+                : 'h-[32rem] max-h-[calc(100vh-4rem)]'
             } overflow-hidden border border-border/20`}
           >
             {/* Header */}

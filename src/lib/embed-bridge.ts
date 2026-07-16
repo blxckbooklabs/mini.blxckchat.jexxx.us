@@ -1,30 +1,39 @@
 export const EMBED_MESSAGE_TYPE = 'blxckchat-mini-embed' as const;
 
-/** Parent origins allowed to host the Mini iframe (must match next.config frame-ancestors). */
-export const EMBED_PARENT_ORIGINS = [
-  'https://jexxx.us',
-  'https://www.jexxx.us',
-  'https://blxckbook.jexxx.us',
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'http://127.0.0.1:5173',
-] as const;
+export type EmbedPanelState = 'open' | 'closed';
 
 export type EmbedResizeMessage = {
   type: typeof EMBED_MESSAGE_TYPE;
   action: 'resize';
+  state: EmbedPanelState;
   width: number;
   height: number;
 };
 
-export function postEmbedDimensions(width: number, height: number): void {
+export function postEmbedDimensions(
+  state: EmbedPanelState,
+  width: number,
+  height: number,
+): void {
   if (typeof window === 'undefined' || window.parent === window) return;
   const message: EmbedResizeMessage = {
     type: EMBED_MESSAGE_TYPE,
     action: 'resize',
+    state,
     width,
     height,
   };
-  // Always '*' — www vs apex parent origins silently drop targeted postMessages.
   window.parent.postMessage(message, '*');
+}
+
+export function isEmbedResizeMessage(data: unknown): data is EmbedResizeMessage {
+  if (!data || typeof data !== 'object') return false;
+  const msg = data as EmbedResizeMessage;
+  return (
+    msg.type === EMBED_MESSAGE_TYPE &&
+    msg.action === 'resize' &&
+    (msg.state === 'open' || msg.state === 'closed') &&
+    typeof msg.width === 'number' &&
+    typeof msg.height === 'number'
+  );
 }
