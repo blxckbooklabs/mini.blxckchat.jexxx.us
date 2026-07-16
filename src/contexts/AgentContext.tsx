@@ -232,37 +232,62 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       prev.map((c) => (c.id === withPlaceholder.id ? withPlaceholder : c)),
     );
 
-    const responseContent = await streamViaBlxckchat(
-      token,
-      historyMessages,
-      systemPrompt,
-      (partial) => {
-        patchConversationMessages(conversation.id, (messages) =>
-          messages.map((m) =>
-            m.id === assistantId
-              ? { ...m, content: partial, isStreaming: true }
-              : m,
-          ),
-        );
-      },
-    );
+    try {
+      const responseContent = await streamViaBlxckchat(
+        token,
+        historyMessages,
+        systemPrompt,
+        (partial) => {
+          patchConversationMessages(conversation.id, (messages) =>
+            messages.map((m) =>
+              m.id === assistantId
+                ? { ...m, content: partial, isStreaming: true }
+                : m,
+            ),
+          );
+        },
+      );
 
-    const finalConversation: AgentConversation = {
-      ...withPlaceholder,
-      messages: withPlaceholder.messages.map((m) =>
-        m.id === assistantId
-          ? { ...m, content: responseContent, isStreaming: false }
-          : m,
-      ),
-      updatedAt: new Date().toISOString(),
-    };
+      const finalConversation: AgentConversation = {
+        ...withPlaceholder,
+        messages: withPlaceholder.messages.map((m) =>
+          m.id === assistantId
+            ? { ...m, content: responseContent, isStreaming: false }
+            : m,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
 
-    setCurrentConversation(finalConversation);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === finalConversation.id ? finalConversation : c)),
-    );
+      setCurrentConversation(finalConversation);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === finalConversation.id ? finalConversation : c)),
+      );
 
-    return { conversation: finalConversation, responseContent };
+      return { conversation: finalConversation, responseContent };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'AI request failed';
+      const failedConversation: AgentConversation = {
+        ...withPlaceholder,
+        messages: withPlaceholder.messages.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: `💕 Oops: ${message}\n\nPlease try again. ♡`,
+                isStreaming: false,
+              }
+            : m,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setCurrentConversation(failedConversation);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === failedConversation.id ? failedConversation : c)),
+      );
+
+      throw error;
+    }
   };
 
   const getActiveAgentContext = useCallback(() => {
