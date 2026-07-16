@@ -38,6 +38,8 @@ export type SpecializedAgent = {
   department: Department;
   role: TeamRole['title'];
   systemPrompt: string;
+  /** VEIL author slug for article grounding */
+  veilSlug?: string;
   avatar?: string;
   isActive: boolean;
 };

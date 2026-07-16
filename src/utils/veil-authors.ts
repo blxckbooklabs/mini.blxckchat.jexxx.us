@@ -151,7 +151,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "email": "ruth@jexxx.us",
     "slug": "ruth",
     "avatar": "https://veil.jexxx.us/uploads/ruth.jpg",
-    "description": "|"
+    "description": "The Gleaning Widow / 'Where You Go, I Will Go' / kinsman-redeemer voice under Luna Verde. VEIL author at veil.jexxx.us/authors/ruth"
   },
   {
     "id": "samaritan-woman",

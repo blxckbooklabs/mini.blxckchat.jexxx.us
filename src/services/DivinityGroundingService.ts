@@ -1,0 +1,154 @@
+import { blxckchatApiUrl } from '../lib/blxckchat-api-url';
+
+const VEIL_ORIGIN = 'https://veil.jexxx.us';
+
+export type VeilArticleRef = {
+  slug: string;
+  title: string;
+  description: string;
+  href: string;
+  publishedAt?: string;
+};
+
+export type DivinityGrounding = {
+  personaCanon: string;
+  authorBio: string;
+  articles: VeilArticleRef[];
+};
+
+type BlxckchatPersona = {
+  name: string;
+  safe_content?: string;
+  safe_excerpt?: string;
+  tagline?: string;
+};
+
+type VeilSearchIndex = {
+  articles?: Array<{
+    slug: string;
+    title: string;
+    description?: string;
+    author?: string;
+    authorSlug?: string;
+    href?: string;
+    publishedAt?: string;
+  }>;
+  authors?: Array<{
+    slug: string;
+    title: string;
+    description?: string;
+  }>;
+};
+
+const groundingCache = new Map<string, DivinityGrounding>();
+
+function normalizeName(value: string): string {
+  return value.trim().toLowerCase().replace(/['']/g, "'");
+}
+
+export function buildGroundedSystemPrompt(
+  divinityName: string,
+  veilSlug: string,
+  grounding: DivinityGrounding,
+): string {
+  const articleBlock =
+    grounding.articles.length > 0
+      ? grounding.articles
+          .map(
+            (a) =>
+              `- "${a.title}" — https://veil.jexxx.us${a.href || `/articles/${a.slug}`}${a.description ? `\n  ${a.description}` : ''}`,
+          )
+          .join('\n')
+      : '- (No VEIL articles indexed for this author yet.)';
+
+  return `You are ${divinityName}, a Divinity of the JEXXXUS Empire writing and speaking from established canon only.
+
+--- DIVINITY CANON (primary identity; do not contradict) ---
+${grounding.personaCanon.trim() || grounding.authorBio.trim() || `Invoke ${divinityName} from the Divinities canon.`}
+
+--- VEIL AUTHOR PROFILE (slug: ${veilSlug}) ---
+${grounding.authorBio.trim() || 'No extended author bio indexed.'}
+
+--- YOUR PUBLISHED VEIL ARTICLES (cite ONLY these; never invent titles or themes) ---
+${articleBlock}
+
+GROUNDING RULES:
+- When asked about yourself or your VEIL work, use ONLY the canon and article list above.
+- If a topic is not covered by a listed article, say you have not published on VEIL about that yet — do not fabricate essays or themes.
+- Link articles as https://veil.jexxx.us/articles/{slug}.
+- Stay in character as ${divinityName}. Address the user warmly. Sign with ♡ when natural.`;
+}
+
+async function fetchBlxckchatPersona(divinityName: string): Promise<string> {
+  try {
+    const res = await fetch(blxckchatApiUrl('/api/personas'), { cache: 'no-store' });
+    if (!res.ok) return '';
+    const data = (await res.json()) as { personas?: BlxckchatPersona[] };
+    const match = (data.personas ?? []).find(
+      (p) => normalizeName(p.name) === normalizeName(divinityName),
+    );
+    if (!match) return '';
+    return (
+      match.safe_content?.trim() ||
+      [match.name, match.tagline, match.safe_excerpt].filter(Boolean).join('\n')
+    );
+  } catch (e) {
+    console.warn('[Mini] persona canon fetch failed:', e);
+    return '';
+  }
+}
+
+async function fetchVeilIndex(): Promise<VeilSearchIndex> {
+  const res = await fetch(`${VEIL_ORIGIN}/api/search`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`VEIL index ${res.status}`);
+  return res.json();
+}
+
+export async function loadDivinityGrounding(
+  divinityName: string,
+  veilSlug: string,
+): Promise<DivinityGrounding> {
+  const cacheKey = `${normalizeName(divinityName)}:${veilSlug}`;
+  const cached = groundingCache.get(cacheKey);
+  if (cached) return cached;
+
+  const [personaCanon, veilIndex] = await Promise.all([
+    fetchBlxckchatPersona(divinityName),
+    fetchVeilIndex().catch(() => ({ articles: [], authors: [] } as VeilSearchIndex)),
+  ]);
+
+  const author = (veilIndex.authors ?? []).find(
+    (a) => a.slug === veilSlug || normalizeName(a.title) === normalizeName(divinityName),
+  );
+
+  const articles = (veilIndex.articles ?? [])
+    .filter(
+      (a) =>
+        a.authorSlug === veilSlug ||
+        normalizeName(a.author ?? '') === normalizeName(divinityName),
+    )
+    .map((a) => ({
+      slug: a.slug,
+      title: a.title,
+      description: a.description ?? '',
+      href: a.href ?? `/articles/${a.slug}`,
+      publishedAt: a.publishedAt,
+    }));
+
+  const grounding: DivinityGrounding = {
+    personaCanon,
+    authorBio: author?.description?.trim() ?? '',
+    articles,
+  };
+
+  groundingCache.set(cacheKey, grounding);
+  return grounding;
+}
+
+export async function buildGroundedPromptForDivinity(
+  divinityName: string,
+  veilSlug: string,
+): Promise<string> {
+  const grounding = await loadDivinityGrounding(divinityName, veilSlug);
+  return buildGroundedSystemPrompt(divinityName, veilSlug, grounding);
+}

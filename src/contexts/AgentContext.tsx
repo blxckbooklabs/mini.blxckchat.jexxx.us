@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { AIProvider } from '../services/SolomonAIService';
 import { blxckchatBridge } from '../services/BlxckchatBridgeService';
 import { completeViaBlxckchat, fetchMiniStatus } from '../services/MiniBlxckchatApi';
+import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
 const BYOK_SETUP_MESSAGE =
   "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.";
@@ -109,9 +110,41 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [byokSettings, setByokSettings] = useState<MiniByokSettings | null>(null);
+  const groundedPromptsRef = useRef<Map<string, string>>(new Map());
 
   // Real Clerk userId for persistence (falls back to static key for anon)
   const currentUserId = userId ?? 'current-user';
+
+  const resolveAgentSystemPrompt = useCallback(
+    async (agentId: string): Promise<string> => {
+      const agent = specializedAgents.find((a) => a.id === agentId);
+      if (!agent?.veilSlug) return agent?.systemPrompt ?? '';
+      const cached = groundedPromptsRef.current.get(agentId);
+      if (cached) return cached;
+      try {
+        const res = await fetch(
+          `/api/divinity-context?name=${encodeURIComponent(agent.name)}&slug=${encodeURIComponent(agent.veilSlug)}`,
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { systemPrompt?: string };
+          if (data.systemPrompt) {
+            groundedPromptsRef.current.set(agentId, data.systemPrompt);
+            return data.systemPrompt;
+          }
+        }
+      } catch (e) {
+        console.warn('[Mini] divinity-context fetch failed:', e);
+      }
+      try {
+        const prompt = await buildGroundedPromptForDivinity(agent.name, agent.veilSlug);
+        groundedPromptsRef.current.set(agentId, prompt);
+        return prompt;
+      } catch {
+        return agent.systemPrompt;
+      }
+    },
+    [specializedAgents],
+  );
 
   const getClerkToken = useCallback(async () => {
     return getToken({ skipCache: true });
@@ -162,10 +195,11 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { id: 'solomon', name: solomon.name, systemPrompt: solomon.systemPrompt };
     }
     const agent = specializedAgents.find((a) => a.id === activeAgent);
+    const grounded = agent?.id ? groundedPromptsRef.current.get(agent.id) : undefined;
     return {
       id: agent?.id ?? activeAgent,
       name: agent?.name ?? 'AI Agent',
-      systemPrompt: agent?.systemPrompt ?? '',
+      systemPrompt: grounded ?? agent?.systemPrompt ?? '',
     };
   }, [activeAgent, solomon, specializedAgents]);
 
@@ -205,6 +239,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       
       setActiveAgent(initialAgent);
+      if (initialAgent) {
+        void resolveAgentSystemPrompt(initialAgent);
+      }
 
       if (conversations.length === 0) {
         const divinity = specializedAgents.find((a) => a.id === initialAgent);
@@ -249,7 +286,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       messages: [
         {
           id: uuidv4(),
-          content: `Hello! I am ${agentName}, your AI companion for BLXCKBOOK. How can I help you today?`,
+          content: `Hello! I am ${agentName}, a Divinity of the JEXXXUS empire. How can I help you today?`,
           role: 'assistant',
           timestamp: now
         }
@@ -387,6 +424,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Select an agent
   const selectAgent = (agentId: string | null) => {
     setActiveAgent(agentId);
+    if (agentId && agentId !== 'solomon') {
+      void resolveAgentSystemPrompt(agentId);
+    }
     
     if (agentId) {
       localStorage.setItem('jexxxus_preferred_divinity', agentId);
@@ -635,9 +675,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       void syncConversationToBlxckchat(updatedConversation);
 
       try {
+        const systemPrompt = await resolveAgentSystemPrompt(agentId);
         const responseContent = await runServerCompletion(
           updatedConversation.messages,
-          agent.systemPrompt,
+          systemPrompt,
         );
 
         const assistantMessage: AgentMessage = {

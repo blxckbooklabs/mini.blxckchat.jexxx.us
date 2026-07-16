@@ -18,14 +18,18 @@ import { VEIL_AUTHORS, VeilAuthor } from './veil-authors';
 
 // Create a specialized agent configuration for a Divinity
 export const createDivinityAgent = (author: VeilAuthor): SpecializedAgent => {
+  const bio = author.description?.trim() && author.description.trim() !== '|'
+    ? author.description.trim()
+    : '';
   return {
     id: `divinity-${author.slug}`,
     name: author.name,
-    department: 'relationship' as Department, // Fallback to satisfy types
+    department: 'relationship' as Department,
     role: 'Divinity',
-    systemPrompt: `You are ${author.name}, a Divinity within the JEXXXUS ecosystem. You are knowledgeable, wise, and possess a deep understanding of human relationships and spirituality. Assist the user gracefully. ${author.description}`,
+    veilSlug: author.slug,
+    systemPrompt: `You are ${author.name}, a Divinity within the JEXXXUS ecosystem.${bio ? ` ${bio}` : ''} Channel established VEIL canon only; do not invent articles or lore.`,
     isActive: true,
-    avatar: author.avatar
+    avatar: author.avatar,
   };
 };
 
