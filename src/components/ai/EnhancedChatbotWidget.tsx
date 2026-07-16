@@ -58,18 +58,19 @@ export const EnhancedChatbotWidget: React.FC = () => {
   // Handle sending a message
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) return;
+    const text = message.trim();
+    if (!text) return;
+    setMessage('');
     setIsTyping(true);
     try {
       if (!activeAgent || activeAgent === 'solomon') {
-        await sendMessageToSolomon(message);
+        await sendMessageToSolomon(text);
       } else {
-        await sendMessageToSpecializedAgent(activeAgent, message);
+        await sendMessageToSpecializedAgent(activeAgent, text);
       }
     } finally {
       setIsTyping(false);
     }
-    setMessage('');
   };
 
   // Get current agent info
@@ -130,6 +131,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const currentAgent = getCurrentAgent();
   const agentName = currentAgent?.name || 'AI Agent';
   const agentAvatar = currentAgent?.avatar;
+  const activeAgentId = activeAgent || 'solomon';
+  const agentConversations = conversations.filter(
+    (conv) => (conv.agentId || 'solomon') === activeAgentId,
+  );
 
   return (
     <>
@@ -246,7 +251,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 {/* Conversation Tab Bar — overflow-x-auto but no overflow-y clip so dropdowns escape */}
                 <div className="border-b border-border/20 flex-shrink-0">
                   <div className="px-2 pt-2 flex items-center gap-1 overflow-x-auto" style={{ overflowY: 'visible' }}>
-                    {conversations.map(conv => (
+                    {agentConversations.map(conv => (
                       <div key={conv.id} className="group flex items-center gap-0.5 flex-shrink-0">
                         {renamingId === conv.id ? (
                           <motion.div
@@ -388,7 +393,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
           <button
             className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
             onMouseDown={() => {
-              const conv = conversations.find(c => c.id === openMenuId);
+              const conv = agentConversations.find(c => c.id === openMenuId);
               if (conv) handleStartRename(conv.id, conv.title);
             }}
           >

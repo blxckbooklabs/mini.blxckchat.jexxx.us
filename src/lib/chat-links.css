@@ -1,0 +1,8 @@
+.message-content .chat-message-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.message-content .chat-message-link:hover {
+  opacity: 0.85;
+}

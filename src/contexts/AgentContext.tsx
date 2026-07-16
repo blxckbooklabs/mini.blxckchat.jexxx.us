@@ -439,24 +439,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }).catch(console.error);
       }
       
-      // Try to find the most recent conversation with this agent
-      // We look at the metadata of the assistant messages to determine the agent
-      const recentConv = conversations.find(conv => 
-        conv.messages.some(msg => 
-          msg.role === 'assistant' && msg.metadata?.agent === agentId
-        )
-      );
-      
-      if (recentConv) {
-        setCurrentConversation(recentConv);
-      } else {
-        const specialized = specializedAgents.find(a => a.id === agentId);
-        void createNewConversation(specialized?.name);
-      }
-    }
+      const specialized = specializedAgents.find((a) => a.id === agentId);
+      const agentName =
+        agentId === 'solomon' ? solomon.name : specialized?.name ?? 'AI Agent';
 
-    if (userId) {
-      void loadUserConversations(userId);
+      if (userId) {
+        void loadUserConversations(userId, { selectConversation: false }).then(() => {
+          void createNewConversation(agentName);
+        });
+      } else {
+        setConversations([]);
+        void createNewConversation(agentName);
+      }
     }
 
     // Track agent selection
@@ -941,7 +935,11 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Load conversations from BLXCKCHAT project folder for the active Divinity
-  const loadUserConversations = async (_userId: string): Promise<void> => {
+  const loadUserConversations = async (
+    _userId: string,
+    options?: { selectConversation?: boolean },
+  ): Promise<void> => {
+    const selectConv = options?.selectConversation !== false;
     setIsLoading(true);
     try {
       const ctx = getActiveAgentContext();
@@ -961,12 +959,14 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       if (userConversations.length > 0) {
         setConversations(userConversations);
-        setCurrentConversation(userConversations[0]);
-      } else {
+        if (selectConv) setCurrentConversation(userConversations[0]);
+      } else if (selectConv) {
         const greeting = createDefaultConversation(ctx.name);
         greeting.agentId = ctx.id;
         setConversations([greeting]);
         setCurrentConversation(greeting);
+      } else {
+        setConversations([]);
       }
 
       try {

@@ -1,12 +1,15 @@
 "use client";
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
+import { Copy, Check, Volume2, VolumeX } from 'lucide-react';
 import { AgentMessage } from '../../types/ai-agent';
 import { AgentAvatar } from './AgentAvatar';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import remarkGfm from 'remark-gfm';
+import { ChatMarkdownLink } from '../../lib/chat-links';
+import '../../lib/chat-links.css';
 
 interface MessageBubbleProps {
   message: AgentMessage;
@@ -23,8 +26,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 }) => {
   const { user } = useUser();
   const isUser = message.role === 'user';
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
 
-  // Build user display info from Clerk
   const userImageUrl = user?.imageUrl ?? undefined;
   const userDisplayName =
     user?.fullName ??
@@ -32,8 +36,81 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     user?.username ??
     'You';
 
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  }, []);
+
+  const handleCopy = useCallback(() => {
+    void navigator.clipboard.writeText(message.content);
+    setCopiedId(message.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }, [message.content, message.id]);
+
+  const handleVolumeClick = useCallback(() => {
+    if (speakingId === message.id) {
+      stopSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      const utterance = new SpeechSynthesisUtterance(message.content);
+      utterance.onend = () => setSpeakingId(null);
+      utterance.onerror = () => setSpeakingId(null);
+      utterance.lang = 'en-US';
+
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find((v) => v.lang.startsWith('en')) ?? voices[0];
+      if (preferred) utterance.voice = preferred;
+
+      window.speechSynthesis.speak(utterance);
+      setSpeakingId(message.id);
+    }
+  }, [message.content, message.id, speakingId, stopSpeaking]);
+
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex group relative ${isUser ? 'justify-end' : 'justify-start'}`}>
+      {!isTyping && (
+        <div
+          className={`absolute top-0 ${isUser ? '-left-10' : '-right-10'} flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10`}
+        >
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="p-1.5 bg-card border border-border/40 rounded-lg text-muted-foreground hover:text-pink-500 shadow-sm"
+            title="Copy message"
+          >
+            {copiedId === message.id ? (
+              <Check className="w-3.5 h-3.5 text-green-500" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+          </button>
+          {!isUser && (
+            <button
+              type="button"
+              onClick={handleVolumeClick}
+              className={`p-1.5 bg-card border rounded-lg shadow-sm transition-all ${
+                speakingId === message.id
+                  ? 'text-pink-500 border-pink-500'
+                  : 'border-border/40 text-muted-foreground hover:text-pink-500'
+              }`}
+              title={speakingId === message.id ? 'Stop reading' : 'Read aloud'}
+            >
+              {speakingId === message.id ? (
+                <VolumeX className="w-3.5 h-3.5" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className={`max-w-[80%] flex ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
         {!isUser && (
           <div className="mr-2 flex-shrink-0">
@@ -63,6 +140,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
+                  a: ChatMarkdownLink,
                   code({node, className, children, ...props}: any) {
                     const match = /language-(\w+)/.exec(className || '');
                     const isInline = !(match && 
@@ -99,7 +177,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         </div>
         {isUser && (
           <div className="ml-2 flex-shrink-0">
-            {/* Use Clerk profile photo if available, else initials from real name */}
             <AgentAvatar
               src={userImageUrl}
               name={userDisplayName}
