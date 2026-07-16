@@ -102,6 +102,37 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const { user } = useUser();
   const { userId, isSignedIn, getToken } = useAuth();
 
+  // Write signup_subdomain to user unsafeMetadata if not set
+  useEffect(() => {
+    if (user && !user.unsafeMetadata?.signup_subdomain) {
+      // Determine host subdomain using document.referrer
+      let hostSubdomain = 'unknown';
+      if (typeof document !== 'undefined' && document.referrer) {
+        try {
+          hostSubdomain = new URL(document.referrer).hostname;
+        } catch (e) {
+          console.warn('[Mini] Failed to parse document.referrer for subdomain tracking:', e);
+        }
+      }
+      
+      // Fallback to current window hostname if document.referrer is not available or parses empty
+      if (hostSubdomain === 'unknown' || hostSubdomain === '') {
+        hostSubdomain = typeof window !== 'undefined' ? window.location.hostname : 'unknown';
+      }
+
+      void user.update({
+        unsafeMetadata: {
+          ...user.unsafeMetadata,
+          signup_subdomain: hostSubdomain,
+        },
+      }).then(() => {
+        console.log(`[Mini] Successfully set signup_subdomain to ${hostSubdomain}`);
+      }).catch((err) => {
+        console.error('[Mini] Failed to update user unsafeMetadata:', err);
+      });
+    }
+  }, [user]);
+
   // State initialization
   const [solomon] = useState<SolomonAgent>(defaultSolomonAgent);
   const [specializedAgents, setSpecializedAgents] = useState<SpecializedAgent[]>([]);
