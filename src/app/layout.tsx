@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://mini.blxckchat.jexxx.us"),
   title: "Mini-BLXCKCHAT",
   description: "JEXXXUS Standalone Chat Widget",
 };
