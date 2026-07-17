@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# AI Crawlers — explicit allow
+User-agent: GPTBot
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+
+Sitemap: https://mini.blxckchat.jexxx.us/sitemap.xml
+Sitemap: https://mini.blxckchat.jexxx.us/llms.txt
