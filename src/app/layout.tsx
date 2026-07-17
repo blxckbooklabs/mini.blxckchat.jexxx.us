@@ -35,20 +35,20 @@ export default function RootLayout({
       <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
         <head>
         {process.env.NEXT_PUBLIC_GTAG_ID && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `(function() {
-                var el = document.createElement("script");
-                el.async = true;
-                el.src = "https://www.googletagmanager.com/gtag/js?id=" + "${process.env.NEXT_PUBLIC_GTAG_ID}";
-                document.head.appendChild(el);
-                window.dataLayer = window.dataLayer || [];
-                window.gtag = window.gtag || function(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', "${process.env.NEXT_PUBLIC_GTAG_ID}");
-              })();`
-            }}
-          />
+          <>
+            <script
+              async
+              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GTAG_ID}`}
+            />
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
+              }}
+            />
+          </>
         )}
 
           <script
