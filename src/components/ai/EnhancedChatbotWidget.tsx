@@ -15,6 +15,7 @@ import { MINI_EMBED_OPEN_SIZE, MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed
 import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE } from '../../lib/embed-bridge';
 import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
 import { useCrossTabSync } from '../../hooks/useCrossTabSync';
+import { track } from '@vercel/analytics';
 
 // Import the enhanced message bubble component
 const MessageBubble = React.lazy(() => 
@@ -111,6 +112,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
     const text = message.trim();
     if (!text) return;
     setMessage('');
+    
+    // Track message sent event
+    track('Message Sent', { agent: activeAgent || 'solomon' });
+
     if (!activeAgent || activeAgent === 'solomon') {
       await sendMessageToSolomon(text);
     } else {
@@ -156,6 +161,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const handleDeleteConversation = async (conversationId: string) => {
     setOpenMenuId(null);
     if (window.confirm('Delete this conversation?')) {
+      track('Conversation Deleted');
       await deleteConversation(conversationId);
     }
   };
@@ -167,12 +173,16 @@ export const EnhancedChatbotWidget: React.FC = () => {
   };
 
   const handleCommitRename = async (conversationId: string) => {
-    if (renameValue.trim()) await renameConversation(conversationId, renameValue.trim());
+    if (renameValue.trim()) {
+      track('Conversation Renamed');
+      await renameConversation(conversationId, renameValue.trim());
+    }
     setRenamingId(null);
   };
 
   // Open BLXCKCHAT settings and refresh BYOK on return
   const handleOpenSettings = () => {
+    track('Settings Opened');
     window.open(BLXCKCHAT_SETTINGS_URL, '_blank', 'noopener');
     // Re-fetch settings after a short delay so user has time to save
     setTimeout(() => { void refreshByok(); }, 3000);

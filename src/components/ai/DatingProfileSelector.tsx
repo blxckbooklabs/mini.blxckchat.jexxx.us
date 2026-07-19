@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { DatingProfileAgent, Gender } from '../../types/ai-agent';
 import { AgentAvatar } from './AgentAvatar';
 import { useAgent } from '../../contexts/AgentContext';
+import { track } from '@vercel/analytics';
 
 interface DatingProfileSelectorProps {
   userGender: Gender;
@@ -24,6 +25,7 @@ export const DatingProfileSelector: React.FC<DatingProfileSelectorProps> = ({
   
   const handleProfileSelect = (agent: DatingProfileAgent) => {
     setSelectedProfile(agent.id);
+    track('Dating Profile Selected', { profileName: agent.name, profileId: agent.id });
     onSelect(agent);
     if (onClose) {
       onClose();

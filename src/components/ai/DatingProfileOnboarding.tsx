@@ -4,6 +4,7 @@ import { Gender, DatingProfileAgent } from '../../types/ai-agent';
 import { DatingProfileSelector } from './DatingProfileSelector';
 import { DatingProfileCard } from './DatingProfileCard';
 import { useAgent } from '../../contexts/AgentContext';
+import { track } from '@vercel/analytics';
 
 interface DatingProfileOnboardingProps {
   onComplete: () => void;
@@ -18,6 +19,7 @@ export const DatingProfileOnboarding: React.FC<DatingProfileOnboardingProps> = (
 
   const handleGenderSelect = (gender: Gender) => {
     setUserGender(gender);
+    track('Onboarding Gender Selected', { gender });
     setStep('select');
   };
 
@@ -28,6 +30,9 @@ export const DatingProfileOnboarding: React.FC<DatingProfileOnboardingProps> = (
 
   const handleStartConversation = async () => {
     if (selectedProfile) {
+      // Track onboarding completed
+      track('Onboarding Completed', { profileName: selectedProfile.name });
+
       // Select the agent in the agent context
       selectDatingProfileAgent(selectedProfile.id);
       
