@@ -4,6 +4,7 @@ import "./globals.css";
 import { ClerkProvider } from '@clerk/nextjs';
 import { AgentProvider } from '@/contexts/AgentContext';
 import { KingdomThemeProvider } from '@/components/kingdom-theme-provider';
+import { Analytics } from '@vercel/analytics/next';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -74,6 +75,7 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
               {children}
             </AgentProvider>
           </KingdomThemeProvider>
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>
