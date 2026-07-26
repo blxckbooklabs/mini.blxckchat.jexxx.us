@@ -15,6 +15,7 @@ const EMBED_FRAME_ANCESTORS = [
   "https://tv.jexxx.us",
   "https://cli.jexxx.us",
   "https://links.jexxx.us",
+  "https://bible.jexxx.us",
   "https://onlylink.vip",
   "http://localhost:5173",
   "http://localhost:3000",
