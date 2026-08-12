@@ -13,6 +13,7 @@ const EMBED_FRAME_ANCESTORS = [
   "https://law.jexxx.us",
   "https://veil.jexxx.us",
   "https://tv.jexxx.us",
+  "https://shop.jexxx.us",
   "https://cli.jexxx.us",
   "https://links.jexxx.us",
   "https://bible.jexxx.us",
