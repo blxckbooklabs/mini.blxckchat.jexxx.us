@@ -45,6 +45,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
     renameConversation,
     saveCurrentConversation,
     refreshByok,
+    byokSettings,
+    error,
+    clearError,
     selectAgent,
   } = useAgent();
 
@@ -83,6 +86,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   // Conversation CRUD state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -149,7 +153,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
   };
 
   // Close menu on outside click
-  const handleGlobalClick = useCallback(() => setOpenMenuId(null), []);
+  const handleGlobalClick = useCallback(() => {
+    setOpenMenuId(null);
+    setConfirmDeleteId(null);
+  }, []);
   useEffect(() => {
     if (openMenuId) {
       document.addEventListener('mousedown', handleGlobalClick);
@@ -157,13 +164,27 @@ export const EnhancedChatbotWidget: React.FC = () => {
     }
   }, [openMenuId, handleGlobalClick]);
 
-  // Conversation actions
+  // Conversation actions (two-step in-app confirm instead of browser-native window.confirm)
   const handleDeleteConversation = async (conversationId: string) => {
-    setOpenMenuId(null);
-    if (window.confirm('Delete this conversation?')) {
-      track('Conversation Deleted');
-      await deleteConversation(conversationId);
+    if (confirmDeleteId !== conversationId) {
+      setConfirmDeleteId(conversationId);
+      return;
     }
+    setOpenMenuId(null);
+    setConfirmDeleteId(null);
+    track('Conversation Deleted');
+    await deleteConversation(conversationId);
+  };
+
+  // Expand current Mini session into full BLXCKCHAT
+  const handleExpandToFullChat = () => {
+    track('Expanded To Full BLXCKCHAT');
+    const url = new URL(BLXCKCHAT_SETTINGS_URL);
+    url.searchParams.set('handoff', 'mini');
+    if (activeAgent) url.searchParams.set('agent', activeAgent);
+    if (conversationId) url.searchParams.set('conversationId', conversationId);
+    if (message.trim()) url.searchParams.set('prompt', message.trim());
+    window.open(url.toString(), '_blank', 'noopener');
   };
 
   const handleStartRename = (conversationId: string, currentTitle: string) => {
@@ -324,18 +345,46 @@ export const EnhancedChatbotWidget: React.FC = () => {
             }`}
           >
             {/* Header */}
-            <div className="bg-pink-500 text-white p-4 rounded-t-lg flex justify-between items-center flex-shrink-0">
+            <div className="bg-pink-500 text-white px-4 py-3 rounded-t-lg flex justify-between items-center flex-shrink-0 gap-2">
               <div
-                className="flex items-center cursor-pointer"
+                className="flex items-center cursor-pointer min-w-0"
                 onClick={() => setShowAgentSelector(true)}
               >
                 <AgentAvatar src={agentAvatar} name={agentName} size="sm" />
-                <h3 className="font-semibold ml-2">{agentName}</h3>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
+                <div className="ml-2 min-w-0">
+                  <div className="flex items-center">
+                    <h3 className="font-semibold text-sm truncate">{agentName}</h3>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 ml-1 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                  {byokSettings?.activeProvider && (
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenSettings();
+                      }}
+                      title="Active synced model — click to change in BLXCKCHAT"
+                      className="inline-block max-w-[165px] truncate rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-mono leading-tight text-white/95 hover:bg-white/25 transition-colors"
+                    >
+                      {byokSettings.activeProvider}/{byokSettings.model}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center space-x-1">
+              <div className="flex items-center space-x-0.5 shrink-0">
+                {/* Expand to full BLXCKCHAT */}
+                <button
+                  type="button"
+                  onClick={handleExpandToFullChat}
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  title="Expand in full BLXCKCHAT"
+                  aria-label="Expand in full BLXCKCHAT"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </button>
                 {/* Settings icon → BLXCKCHAT settings */}
                 <button
                   onClick={handleOpenSettings}
@@ -487,9 +536,6 @@ export const EnhancedChatbotWidget: React.FC = () => {
                       </div>
                     ))}
                   </div>
-                  <p className="px-3 pb-1.5 text-[10px] text-muted-foreground/80">
-                    Double-click a tab or use ⋯ to rename
-                  </p>
                 </div>
 
                 {/* Chat Messages */}
@@ -522,24 +568,56 @@ export const EnhancedChatbotWidget: React.FC = () => {
                   <div ref={messagesEndRef} />
                 </div>
 
+                {/* Inline Error Banner */}
+                {error && (
+                  <div className="mx-3 mb-2 px-3 py-2 rounded-lg border border-pink-500/40 bg-pink-500/10 text-xs text-foreground flex items-start justify-between gap-2 flex-shrink-0">
+                    <span className="leading-snug">{error}</span>
+                    <button
+                      type="button"
+                      onClick={clearError}
+                      className="text-muted-foreground hover:text-foreground shrink-0 px-1"
+                      aria-label="Dismiss error"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
                 {/* Input Area */}
-                <form onSubmit={handleSendMessage} className="border-t border-border/30 p-4 flex bg-card z-10 flex-shrink-0">
-                  <input
-                    type="text"
+                <form onSubmit={handleSendMessage} className="border-t border-border/30 p-3 flex items-end gap-0 bg-card z-10 flex-shrink-0">
+                  <textarea
                     value={message}
-                    onChange={e => setMessage(e.target.value)}
-                    placeholder="Type your message…"
-                    className="flex-1 border border-border/30 rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm"
+                    onChange={e => {
+                      setMessage(e.target.value);
+                      e.target.style.height = 'auto';
+                      e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        if (message.trim() && !isLoading) {
+                          void handleSendMessage(e as unknown as React.FormEvent);
+                        }
+                      }
+                    }}
+                    rows={1}
+                    placeholder="Type your message… (Shift+Enter for newline)"
+                    className="flex-1 border border-border/30 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm resize-none min-h-[38px] max-h-24 leading-snug"
                     disabled={isLoading}
                   />
                   <button
                     type="submit"
-                    className="bg-pink-500 text-white rounded-r-lg px-4 py-2 hover:bg-pink-600 transition-colors disabled:bg-gray-400"
+                    className="bg-pink-500 text-white rounded-r-lg px-4 py-2 h-[38px] hover:bg-pink-600 transition-colors disabled:bg-gray-400 flex items-center justify-center shrink-0"
                     disabled={!message.trim() || isLoading}
+                    aria-label={isLoading ? 'Sending…' : 'Send message'}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
-                    </svg>
+                    {isLoading ? (
+                      <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+                      </svg>
+                    )}
                   </button>
                 </form>
               </>
@@ -565,10 +643,14 @@ export const EnhancedChatbotWidget: React.FC = () => {
             ✏️ Rename
           </button>
           <button
-            className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-muted transition-colors"
+            className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+              confirmDeleteId === openMenuId
+                ? 'bg-pink-500/15 text-pink-500 font-semibold'
+                : 'text-red-500 hover:bg-muted'
+            }`}
             onMouseDown={() => handleDeleteConversation(openMenuId)}
           >
-            🗑 Delete
+            {confirmDeleteId === openMenuId ? 'Confirm delete?' : '🗑 Delete'}
           </button>
         </div>,
         document.body

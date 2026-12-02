@@ -79,45 +79,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   }, [message.content, message.id, speakingId, stopSpeaking]);
 
   return (
-    <div className={`flex group relative ${isUser ? 'justify-end' : 'justify-start'}`}>
-      {!streaming && (
-        <div
-          className={`absolute top-0 ${isUser ? '-left-10' : '-right-10'} flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10`}
-        >
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="p-1.5 bg-card border border-border/40 rounded-lg text-muted-foreground hover:text-pink-500 shadow-sm"
-            title="Copy message"
-          >
-            {copiedId === message.id ? (
-              <Check className="w-3.5 h-3.5 text-green-500" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
-          {!isUser && (
-            <button
-              type="button"
-              onClick={handleVolumeClick}
-              className={`p-1.5 bg-card border rounded-lg shadow-sm transition-all ${
-                speakingId === message.id
-                  ? 'text-pink-500 border-pink-500'
-                  : 'border-border/40 text-muted-foreground hover:text-pink-500'
-              }`}
-              title={speakingId === message.id ? 'Stop reading' : 'Read aloud'}
-            >
-              {speakingId === message.id ? (
-                <VolumeX className="w-3.5 h-3.5" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" />
-              )}
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className={`max-w-[80%] flex ${isUser ? 'flex-row' : 'flex-row'}`}>
+    <div className={`flex flex-col group relative ${isUser ? 'items-end' : 'items-start'}`}>
+      <div className={`max-w-[85%] flex ${isUser ? 'flex-row' : 'flex-row'}`}>
         {!isUser && (
           <div className="mr-2 flex-shrink-0 self-start">
             <AgentAvatar 
@@ -188,8 +151,42 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           )}
           
           {!streaming && (
-            <div className="text-xs opacity-70 mt-1 text-right">
-              {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <div className="flex items-center justify-between gap-2 mt-1.5 pt-1 border-t border-current/10">
+              <div className="flex items-center gap-1 opacity-100 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className={`p-1 rounded transition-colors ${isUser ? 'text-white/80 hover:text-white' : 'text-muted-foreground hover:text-pink-500'}`}
+                  title="Copy message"
+                >
+                  {copiedId === message.id ? (
+                    <Check className="w-3 h-3 text-pink-300" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                </button>
+                {!isUser && (
+                  <button
+                    type="button"
+                    onClick={handleVolumeClick}
+                    className={`p-1 rounded transition-colors ${
+                      speakingId === message.id
+                        ? 'text-pink-500'
+                        : 'text-muted-foreground hover:text-pink-500'
+                    }`}
+                    title={speakingId === message.id ? 'Stop reading' : 'Read aloud'}
+                  >
+                    {speakingId === message.id ? (
+                      <VolumeX className="w-3 h-3" />
+                    ) : (
+                      <Volume2 className="w-3 h-3" />
+                    )}
+                  </button>
+                )}
+              </div>
+              <span className="text-[10px] opacity-70">
+                {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
             </div>
           )}
         </div>

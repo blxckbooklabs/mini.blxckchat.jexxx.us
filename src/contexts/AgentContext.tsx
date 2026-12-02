@@ -36,7 +36,11 @@ interface MiniByokSettings {
 }
 
 // Context type combining state and actions
-type AgentContextType = AgentState & AgentActions & { refreshByok: () => Promise<void> };
+type AgentContextType = AgentState & AgentActions & {
+  refreshByok: () => Promise<void>;
+  byokSettings: MiniByokSettings | null;
+  clearError: () => void;
+};
 
 // Default solomon agent configuration
 const defaultSolomonAgent: SolomonAgent = {
@@ -45,7 +49,7 @@ const defaultSolomonAgent: SolomonAgent = {
   systemPrompt: SOLOMON_SYSTEM_PROMPT,
   avatar: '/assets/icons/solomon-avatar.png',
   isActive: true,
-  model: 'grok-2',
+  model: 'grok-4',
   provider: 'grok'
 };
 
@@ -87,6 +91,8 @@ const AgentContext = createContext<AgentContextType>({
 
   // BYOK refresh
   refreshByok: async () => { },
+  byokSettings: null,
+  clearError: () => { },
 
   // Dating profile specific actions
   getDatingProfileAgentsByGender: () => [],
@@ -1271,6 +1277,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // BYOK refresh (callable from settings icon in widget)
     refreshByok: async () => { await fetchByok(); },
+    byokSettings,
+    clearError: () => setError(null),
 
     // Dating profile specific actions
     getDatingProfileAgentsByGender: (gender: Gender) => {
