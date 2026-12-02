@@ -125,12 +125,16 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
     void (async () => {
       try {
+        const syncedVoice =
+          (typeof user?.unsafeMetadata?.ttsVoice === 'string' && user.unsafeMetadata.ttsVoice) ||
+          (typeof window !== 'undefined' ? localStorage.getItem('jexxxus.tts.voice') : null) ||
+          'en-US-AriaNeural';
         const res = await fetch('/api/v1/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text: cleanText,
-            voice: 'en-US-AriaNeural',
+            voice: syncedVoice,
             speed: 1,
           }),
         });
