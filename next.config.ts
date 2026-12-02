@@ -24,17 +24,6 @@ const EMBED_FRAME_ANCESTORS = [
 ].join(" ");
 
 const nextConfig: NextConfig = {
-  async rewrites() {
-    const ttsUpstream = (
-      process.env.TTS_UPSTREAM ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      "https://api.jexxx.us"
-    ).replace(/\/$/, "");
-    return [
-      { source: "/api/v1/tts", destination: `${ttsUpstream}/api/v1/tts` },
-      { source: "/api/v1/tts/:path*", destination: `${ttsUpstream}/api/v1/tts/:path*` },
-    ];
-  },
   async headers() {
     return [
       {

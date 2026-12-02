@@ -83,7 +83,7 @@ export class SolomonAIService {
     try {
       const aiModel = this.buildModel(provider, apiKey, model);
       const { text } = await generateText({
-        model: aiModel,
+        model: aiModel as never,
         messages: this.formatMessages(messages),
       });
 
