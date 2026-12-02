@@ -25,6 +25,7 @@ export async function fetchMiniStatus(token: string): Promise<MiniByokStatus | n
     method: 'GET',
     headers: authHeaders(token),
     mode: 'cors',
+    cache: 'no-store',
   });
   if (!res.ok) {
     console.warn('[Mini] status probe failed:', res.status);

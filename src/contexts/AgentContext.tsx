@@ -217,7 +217,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const next: MiniByokSettings = {
         activeProvider: (status.activeProvider ?? 'grok') as AIProvider,
         apiKey: 'server-side',
-        model: status.model ?? 'grok-2',
+        model: status.model ?? 'grok-4',
       };
       setByokSettings(next);
       return next;
@@ -227,6 +227,27 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     }
   }, [isSignedIn, getClerkToken]);
+
+  // Keep Mini instantly synced whenever the user switches default provider/model in BLXCKCHAT UI
+  useEffect(() => {
+    if (!isSignedIn || typeof window === 'undefined') return;
+    let lastProbeAt = 0;
+    const refreshIfStale = () => {
+      const now = Date.now();
+      if (now - lastProbeAt < 3000) return;
+      lastProbeAt = now;
+      void fetchByok();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshIfStale();
+    };
+    window.addEventListener('focus', refreshIfStale);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshIfStale);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isSignedIn, fetchByok]);
 
   const patchConversationMessages = (
     conversationId: string,
