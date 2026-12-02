@@ -201,10 +201,16 @@ export const EnhancedChatbotWidget: React.FC = () => {
     setRenamingId(null);
   };
 
-  // Open BLXCKCHAT settings and refresh BYOK on return
-  const handleOpenSettings = () => {
+  // Open BLXCKCHAT settings modal directly to the active provider and refresh BYOK on return
+  const handleOpenSettings = (providerOverride?: string) => {
     track('Settings Opened');
-    window.open(BLXCKCHAT_SETTINGS_URL, '_blank', 'noopener');
+    const url = new URL(BLXCKCHAT_SETTINGS_URL);
+    url.searchParams.set('openSettings', '1');
+    const targetProvider = providerOverride || byokSettings?.activeProvider;
+    if (targetProvider) {
+      url.searchParams.set('provider', targetProvider);
+    }
+    window.open(url.toString(), '_blank', 'noopener');
     // Re-fetch settings after a short delay so user has time to save
     setTimeout(() => { void refreshByok(); }, 3000);
   };
@@ -362,9 +368,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     <span
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleOpenSettings();
+                        handleOpenSettings(byokSettings.activeProvider);
                       }}
-                      title="Active synced model — click to change in BLXCKCHAT"
+                      title="Active synced model — click to open Provider & Model Settings in BLXCKCHAT"
                       className="inline-block max-w-[165px] truncate rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-mono leading-tight text-white/95 hover:bg-white/25 transition-colors"
                     >
                       {byokSettings.activeProvider}/{byokSettings.model}
@@ -387,9 +393,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 </button>
                 {/* Settings icon → BLXCKCHAT settings */}
                 <button
-                  onClick={handleOpenSettings}
+                  onClick={() => handleOpenSettings()}
                   className="p-2 rounded-full hover:bg-white/20 transition-colors"
-                  title="API settings (BYOK) — opens blxckchat.jexxx.us/chat"
+                  title="API settings (BYOK) — opens blxckchat.jexxx.us/chat Settings"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />

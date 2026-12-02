@@ -42,7 +42,23 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     user?.username ??
     'You';
 
+  const ttsAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const ttsBlobUrlRef = React.useRef<string | null>(null);
+  const ttsSessionRef = React.useRef(0);
+
   const stopSpeaking = useCallback(() => {
+    ttsSessionRef.current += 1;
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.onended = null;
+      ttsAudioRef.current.onerror = null;
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = '';
+      ttsAudioRef.current = null;
+    }
+    if (ttsBlobUrlRef.current) {
+      URL.revokeObjectURL(ttsBlobUrlRef.current);
+      ttsBlobUrlRef.current = null;
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -62,20 +78,84 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     }
 
     stopSpeaking();
+    const session = ++ttsSessionRef.current;
 
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      const utterance = new SpeechSynthesisUtterance(message.content);
+    const cleanText = message.content
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_~#>]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 4800);
+    if (!cleanText) return;
+
+    let audio: HTMLAudioElement | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        audio = new Audio();
+        audio.preload = 'auto';
+        audio.load();
+        ttsAudioRef.current = audio;
+      } catch {
+        audio = null;
+      }
+    }
+
+    setSpeakingId(message.id);
+
+    const fallbackBrowserSpeech = () => {
+      if (session !== ttsSessionRef.current) return;
+      if (typeof window === 'undefined' || !window.speechSynthesis) {
+        setSpeakingId(null);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.onend = () => setSpeakingId(null);
       utterance.onerror = () => setSpeakingId(null);
       utterance.lang = 'en-US';
-
       const voices = window.speechSynthesis.getVoices();
-      const preferred = voices.find((v) => v.lang.startsWith('en')) ?? voices[0];
+      const preferred =
+        voices.find((v) => v.lang.startsWith('en') && /aria|samantha|ava|female/i.test(v.name)) ||
+        voices.find((v) => v.lang.startsWith('en')) ||
+        voices[0];
       if (preferred) utterance.voice = preferred;
-
       window.speechSynthesis.speak(utterance);
-      setSpeakingId(message.id);
-    }
+    };
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/v1/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: cleanText,
+            voice: 'en-US-AriaNeural',
+            speed: 1,
+          }),
+        });
+        if (!res.ok || session !== ttsSessionRef.current) {
+          if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+          return;
+        }
+        const blob = await res.blob();
+        if (session !== ttsSessionRef.current) return;
+        const url = URL.createObjectURL(blob);
+        ttsBlobUrlRef.current = url;
+        const el = audio ?? new Audio();
+        ttsAudioRef.current = el;
+        el.src = url;
+        el.onended = () => {
+          if (session === ttsSessionRef.current) stopSpeaking();
+        };
+        el.onerror = () => {
+          if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+        };
+        await el.play();
+      } catch {
+        if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+      }
+    })();
   }, [message.content, message.id, speakingId, stopSpeaking]);
 
   return (
