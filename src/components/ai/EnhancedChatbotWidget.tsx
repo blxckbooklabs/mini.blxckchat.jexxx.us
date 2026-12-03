@@ -12,7 +12,7 @@ import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
 import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
 import { MINI_EMBED_OPEN_SIZE, MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed-constants';
-import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE } from '../../lib/embed-bridge';
+import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE, isEmbedPrefillMessage } from '../../lib/embed-bridge';
 import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
 import { useCrossTabSync } from '../../hooks/useCrossTabSync';
 import { track } from '@vercel/analytics';
@@ -93,9 +93,11 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   /** Per-conversation scrollTop — survives collapse/expand (panel unmounts in AnimatePresence). */
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevMessageCountRef = useRef(0);
+  const pendingPrefillFocusRef = useRef(false);
 
   const conversationId = currentConversation?.id;
 
@@ -273,16 +275,41 @@ export const EnhancedChatbotWidget: React.FC = () => {
     if (!isEmbed || typeof window === 'undefined') return;
     const onMessage = (event: MessageEvent) => {
       if (!MINI_EMBED_PARENT_ORIGINS.includes(event.origin as any)) return;
-      const data = event.data as { type?: string; action?: string };
+      const data = event.data as { type?: string; action?: string; prompt?: string };
+
+      if (isEmbedPrefillMessage(data)) {
+        setMessage(data.prompt);
+        pendingPrefillFocusRef.current = true;
+        if (!isOpen) {
+          toggleChatWidget(true);
+        }
+        return;
+      }
+
       if (data?.type === EMBED_MESSAGE_TYPE && data?.action === 'close') {
         if (isOpen) {
-          toggleChatWidget();
+          toggleChatWidget(false);
         }
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [isEmbed, isOpen, toggleChatWidget]);
+
+  useEffect(() => {
+    if (!isOpen || !pendingPrefillFocusRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight, 96)}px`;
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+      pendingPrefillFocusRef.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, message]);
 
   const dockClass = isEmbed
     ? 'relative z-[120]'
@@ -592,6 +619,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                 {/* Input Area */}
                 <form onSubmit={handleSendMessage} className="border-t border-border/30 p-3 flex items-end gap-0 bg-card z-10 flex-shrink-0">
                   <textarea
+                    ref={inputRef}
                     value={message}
                     onChange={e => {
                       setMessage(e.target.value);

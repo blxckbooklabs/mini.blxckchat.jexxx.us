@@ -1,4 +1,5 @@
 export const EMBED_MESSAGE_TYPE = 'blxckchat-mini-embed' as const;
+export const MINI_PREFILL_MESSAGE_TYPE = 'JEXXXUS_MINI_PREFILL' as const;
 
 export type EmbedPanelState = 'open' | 'closed';
 
@@ -21,6 +22,11 @@ export type EmbedAuthMessage = {
 export type EmbedAuthSyncMessage = {
   type: typeof EMBED_MESSAGE_TYPE;
   action: 'auth-sync';
+};
+
+export type EmbedPrefillMessage = {
+  type: typeof MINI_PREFILL_MESSAGE_TYPE;
+  prompt: string;
 };
 
 export function postEmbedDimensions(
@@ -65,4 +71,10 @@ export function isEmbedResizeMessage(data: unknown): data is EmbedResizeMessage 
     typeof msg.width === 'number' &&
     typeof msg.height === 'number'
   );
+}
+
+export function isEmbedPrefillMessage(data: unknown): data is EmbedPrefillMessage {
+  if (!data || typeof data !== 'object') return false;
+  const msg = data as EmbedPrefillMessage;
+  return msg.type === MINI_PREFILL_MESSAGE_TYPE && typeof msg.prompt === 'string';
 }
