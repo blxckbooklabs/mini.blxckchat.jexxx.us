@@ -58,6 +58,13 @@ export const EnhancedChatbotWidget: React.FC = () => {
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
 
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [message]);
+
   // Sync state across tabs
   useCrossTabSync(
     {
@@ -624,7 +631,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     onChange={e => {
                       setMessage(e.target.value);
                       e.target.style.height = 'auto';
-                      e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
+                      e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`;
                     }}
                     onKeyDown={e => {
                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -636,7 +643,7 @@ export const EnhancedChatbotWidget: React.FC = () => {
                     }}
                     rows={1}
                     placeholder="Type your message… (Shift+Enter for newline)"
-                    className="flex-1 border border-border/30 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm resize-none min-h-[38px] max-h-24 leading-snug"
+                    className="flex-1 border border-border/30 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500 bg-background/50 text-sm resize-none min-h-[42px] max-h-[168px] overflow-y-auto leading-snug"
                     disabled={isLoading}
                   />
                   <button

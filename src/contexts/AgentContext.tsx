@@ -450,6 +450,19 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  // Derive a concise title from the first user prompt
+  const deriveConversationTitle = (prompt: string): string => {
+    const clean = prompt
+      .replace(/^(pull up|can you|please|hey|hi|hello)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return 'New Conversation';
+    if (clean.length <= 44) return clean;
+    const cut = clean.slice(0, 44);
+    const lastSpace = cut.lastIndexOf(' ');
+    return `${lastSpace > 20 ? cut.slice(0, lastSpace) : cut}…`;
+  };
+
   // Create a default conversation
   const createDefaultConversation = (agentName: string = 'AI Agent'): AgentConversation => {
     const now = new Date().toISOString();
@@ -661,9 +674,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         timestamp: new Date().toISOString()
       };
 
-      // Update conversation with user message
+      // Update conversation with user message & auto-name if still default
+      const currentTitle = currentConversation!.title;
+      const nextTitle =
+        !currentTitle ||
+        currentTitle === 'New Conversation' ||
+        currentTitle === 'New Chat'
+          ? deriveConversationTitle(message)
+          : currentTitle;
+
       const updatedConversation = {
         ...currentConversation!,
+        title: nextTitle,
         messages: [...currentConversation!.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
@@ -781,9 +803,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         timestamp: new Date().toISOString()
       };
 
-      // Update conversation with user message
+      // Update conversation with user message & auto-name if still default
+      const currentTitle = currentConversation!.title;
+      const nextTitle =
+        !currentTitle ||
+        currentTitle === 'New Conversation' ||
+        currentTitle === 'New Chat'
+          ? deriveConversationTitle(message)
+          : currentTitle;
+
       const updatedConversation = {
         ...currentConversation!,
+        title: nextTitle,
         messages: [...currentConversation!.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
@@ -915,9 +946,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         timestamp: new Date().toISOString()
       };
 
-      // Update conversation with user message
+      // Update conversation with user message & auto-name if still default
+      const currentTitle = currentConversation!.title;
+      const nextTitle =
+        !currentTitle ||
+        currentTitle === 'New Conversation' ||
+        currentTitle === 'New Chat'
+          ? deriveConversationTitle(message)
+          : currentTitle;
+
       const updatedConversation = {
         ...currentConversation!,
+        title: nextTitle,
         messages: [...currentConversation!.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
