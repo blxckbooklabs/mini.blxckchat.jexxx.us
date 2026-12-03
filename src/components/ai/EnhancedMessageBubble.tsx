@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { Copy, Check, Volume2, VolumeX } from 'lucide-react';
 import { AgentMessage } from '../../types/ai-agent';
@@ -125,9 +125,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
     void (async () => {
       try {
+        const readSharedVoiceCookie = (): string | null => {
+          if (typeof document === 'undefined') return null;
+          const m = document.cookie.match(/(?:^|;\s*)jexxxus_tts_voice=([^;]+)/);
+          return m ? decodeURIComponent(m[1]) : null;
+        };
         const syncedVoice =
-          (typeof user?.unsafeMetadata?.ttsVoice === 'string' && user.unsafeMetadata.ttsVoice) ||
+          readSharedVoiceCookie() ||
           (typeof window !== 'undefined' ? localStorage.getItem('jexxxus.tts.voice') : null) ||
+          (typeof user?.unsafeMetadata?.ttsVoice === 'string' && user.unsafeMetadata.ttsVoice) ||
           'en-US-AriaNeural';
         const res = await fetch('/api/v1/tts', {
           method: 'POST',
@@ -160,7 +166,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         if (session === ttsSessionRef.current) fallbackBrowserSpeech();
       }
     })();
-  }, [message.content, message.id, speakingId, stopSpeaking]);
+  }, [message.content, message.id, speakingId, stopSpeaking, user]);
+
+  // Listen for live cross-origin voice updates posted by host pages (VEIL, Bible, etc.)
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'JEXXXUS_TTS_VOICE_SYNC' && typeof e.data.voice === 'string') {
+        try {
+          localStorage.setItem('jexxxus.tts.voice', e.data.voice);
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   return (
     <div className={`flex flex-col group relative ${isUser ? 'items-end' : 'items-start'}`}>
