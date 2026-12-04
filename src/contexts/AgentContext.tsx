@@ -17,7 +17,7 @@ import {
   blxckchatBridge,
   sortConversationsByRecent,
 } from '../services/BlxckchatBridgeService';
-import { fetchMiniStatus, streamViaBlxckchat } from '../services/MiniBlxckchatApi';
+import { fetchMiniConnections, fetchMiniStatus, streamViaBlxckchat, type MiniConnection } from '../services/MiniBlxckchatApi';
 import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
 const BYOK_SETUP_MESSAGE =
@@ -40,6 +40,9 @@ type AgentContextType = AgentState & AgentActions & {
   refreshByok: () => Promise<void>;
   byokSettings: MiniByokSettings | null;
   clearError: () => void;
+  connectionContactId: string;
+  connectionOptions: MiniConnection[];
+  setConnectionContactId: (id: string) => void;
 };
 
 // Default solomon agent configuration
@@ -65,6 +68,9 @@ const AgentContext = createContext<AgentContextType>({
   isOpen: false,
   isLoading: false,
   error: null,
+  connectionContactId: '',
+  connectionOptions: [],
+  setConnectionContactId: () => { },
 
   // Actions
   initializeAgents: async () => { },
@@ -150,6 +156,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Connection picked for this message; its context is fetched server-side by the agent.
+  const [connectionContactId, setConnectionContactId] = useState<string>('');
+  const [connectionOptions, setConnectionOptions] = useState<MiniConnection[]>([]);
   const [byokSettings, setByokSettings] = useState<MiniByokSettings | null>(null);
   const groundedPromptsRef = useRef<Map<string, string>>(new Map());
 
@@ -206,6 +215,25 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   /** Probe server-side BYOK (same Supabase path as blxckchat.jexxx.us/chat). */
+  // Load the user's connections for the picker whenever they sign in or out.
+  useEffect(() => {
+    if (!isSignedIn) {
+      setConnectionOptions([]);
+      setConnectionContactId('');
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const token = await getClerkToken();
+      if (!token || cancelled) return;
+      const list = await fetchMiniConnections(token);
+      if (!cancelled) setConnectionOptions(list);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignedIn, getClerkToken]);
+
   const fetchByok = useCallback(async (): Promise<MiniByokSettings | null> => {
     if (!isSignedIn) { setByokSettings(null); return null; }
     try {
@@ -319,6 +347,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ),
           );
         },
+        undefined,
+        connectionContactId || undefined,
       );
 
       const finalConversation: AgentConversation = {
@@ -1295,6 +1325,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isOpen,
     isLoading,
     error,
+    connectionContactId,
+    connectionOptions,
+    setConnectionContactId,
 
     // Actions
     initializeAgents,

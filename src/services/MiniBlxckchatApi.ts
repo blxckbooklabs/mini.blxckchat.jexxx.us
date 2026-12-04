@@ -40,6 +40,7 @@ export async function streamViaBlxckchat(
   systemPrompt: string | undefined,
   onPartial: (text: string) => void,
   mode: 'venus' | 'innocent' = 'venus',
+  connectionContactId?: string,
 ): Promise<string> {
   const res = await fetch(blxckchatApiUrl('/api/mini/agent'), {
     method: 'POST',
@@ -50,6 +51,7 @@ export async function streamViaBlxckchat(
       systemPrompt,
       mode,
       stream: true,
+      connectionContactId: connectionContactId || undefined,
     }),
   });
 
@@ -76,4 +78,21 @@ export async function completeViaBlxckchat(
   mode: 'venus' | 'innocent' = 'venus',
 ): Promise<string> {
   return streamViaBlxckchat(token, messages, systemPrompt, () => {}, mode);
+}
+export interface MiniConnection {
+  id: string;
+  name: string;
+}
+
+/** The signed-in user's connections for the connection picker. Owner-scoped server-side. */
+export async function fetchMiniConnections(token: string): Promise<MiniConnection[]> {
+  const res = await fetch(blxckchatApiUrl('/api/connections'), {
+    method: 'GET',
+    headers: authHeaders(token),
+    mode: 'cors',
+    cache: 'no-store',
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { connections?: MiniConnection[] };
+  return Array.isArray(data.connections) ? data.connections : [];
 }

@@ -49,6 +49,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
     error,
     clearError,
     selectAgent,
+    connectionContactId,
+    connectionOptions,
+    setConnectionContactId,
   } = useAgent();
 
   const { isSignedIn } = useAuth();
@@ -625,6 +628,27 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
                 {/* Input Area */}
                 <form onSubmit={handleSendMessage} className="border-t border-border/30 p-3 flex items-end gap-0 bg-card z-10 flex-shrink-0">
+                  {isSignedIn && connectionOptions.length > 0 && (
+                    <div className="flex flex-col gap-1 mr-2 max-w-[9rem] shrink-0">
+                      <select
+                        value={connectionContactId}
+                        onChange={e => setConnectionContactId(e.target.value)}
+                        aria-label="Choose a connection"
+                        title="Ground this message in what you recorded about a connection"
+                        className="px-2 py-2 bg-background border border-border rounded-lg text-xs focus:outline-none focus:border-[#ec4899]"
+                      >
+                        <option value="">No connection</option>
+                        {connectionOptions.map(c => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                      {connectionContactId && (
+                        <p className="text-[10px] leading-tight text-muted-foreground px-0.5">
+                          Their recorded context is sent to your selected AI provider for this message.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <textarea
                     ref={inputRef}
                     value={message}
