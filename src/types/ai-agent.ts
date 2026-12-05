@@ -43,6 +43,8 @@ export type SpecializedAgent = {
   veilSlug?: string;
   avatar?: string;
   isActive: boolean;
+  /** Biblical divinity gender — used for seeking-preference filters */
+  gender?: Gender;
 };
 
 // Main Solomon Agent Configuration

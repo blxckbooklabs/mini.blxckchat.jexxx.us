@@ -25,7 +25,10 @@ const BYOK_SETUP_MESSAGE =
 import { conversationPersistenceService } from '../services/ConversationPersistenceService';
 import { agentAnalyticsService } from '../services/AgentAnalyticsService';
 import { SOLOMON_SYSTEM_PROMPT, getAllSpecializedAgents, getRandomDivinity } from '../utils/agent-personas';
-import { getAllDatingProfileAgents } from '../utils/dating-personas';
+import {
+  filterPersonasBySeeking,
+  getAllDatingProfileAgents,
+} from '../utils/dating-personas';
 import { useUser, useAuth } from '@clerk/nextjs';
 
 // BYOK settings shape (mirrors BLXCKCHAT's UserByokSettings)
@@ -417,12 +420,25 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const initializeAgents = async () => {
     setIsLoading(true);
     try {
-      // Use pre-configured specialized agents instead of generating from team structure
-      const predefinedAgents = getAllSpecializedAgents();
+      // Seeking preference from Clerk (man|woman) — tailor Biblical divinities + dating pool.
+      // Lil' Bible always included; without seeking, only Lil' Bible (no full roster dump).
+      const seekingRaw = user?.unsafeMetadata?.seeking;
+      const seeking =
+        typeof seekingRaw === "string" ? seekingRaw : null;
+
+      const predefinedAgents = filterPersonasBySeeking(
+        getAllSpecializedAgents().map((a) => ({
+          ...a,
+          slug: a.veilSlug,
+        })),
+        seeking,
+      );
       setSpecializedAgents(predefinedAgents);
 
-      // Initialize dating profile agents
-      const datingAgents = getAllDatingProfileAgents();
+      const datingAgents = filterPersonasBySeeking(
+        getAllDatingProfileAgents(),
+        seeking,
+      );
       setDatingProfileAgents(datingAgents);
 
       // Set active agent (Divinity) before greeting
@@ -1305,6 +1321,23 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     initializeAgents();
   }, []) // eslint-disable-line react-hooks/exhaustive-deps;
 
+  // Re-tailor divinities + dating pool when Clerk seeking preference becomes available / changes.
+  useEffect(() => {
+    const seeking =
+      typeof user?.unsafeMetadata?.seeking === "string"
+        ? user.unsafeMetadata.seeking
+        : null;
+    setSpecializedAgents(
+      filterPersonasBySeeking(
+        getAllSpecializedAgents().map((a) => ({ ...a, slug: a.veilSlug })),
+        seeking,
+      ),
+    );
+    setDatingProfileAgents(
+      filterPersonasBySeeking(getAllDatingProfileAgents(), seeking),
+    );
+  }, [user?.id, user?.unsafeMetadata?.seeking]);
+
   useEffect(() => {
     if (!userId) return;
     loadUserConversations(userId).catch(error => {
@@ -1355,7 +1388,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Dating profile specific actions
     getDatingProfileAgentsByGender: (gender: Gender) => {
-      return datingProfileAgents.filter(agent => agent.gender === gender);
+      // Prefer full roster filtered by seeking/gender so Lil' Bible is never dropped.
+      return filterPersonasBySeeking(getAllDatingProfileAgents(), gender);
     },
     selectDatingProfileAgent: (agentId: string) => {
       const agent = datingProfileAgents.find(a => a.id === agentId);

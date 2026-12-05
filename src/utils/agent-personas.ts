@@ -30,6 +30,7 @@ export const createDivinityAgent = (author: VeilAuthor): SpecializedAgent => {
     systemPrompt: `You are ${author.name}, a Divinity within the JEXXXUS ecosystem.${bio ? ` ${bio}` : ''} Channel established VEIL canon only; do not invent articles or lore.`,
     isActive: true,
     avatar: author.avatar,
+    gender: author.gender,
   };
 };
 

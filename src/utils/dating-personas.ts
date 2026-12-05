@@ -346,14 +346,63 @@ Stay warmly in character while helping the user explore authentic connection and
   };
 }
 
+/** Lil' Bible is available for every seeking preference. */
+export function isLilBiblePersona(item: {
+  id?: string;
+  name?: string;
+  slug?: string;
+}): boolean {
+  const id = (item.id || "").toLowerCase();
+  const name = (item.name || "").toLowerCase();
+  const slug = (item.slug || "").toLowerCase();
+  return (
+    id.includes("lil-bible") ||
+    id.includes("lil_bible") ||
+    slug === "lil-bible" ||
+    name.includes("lil' bible") ||
+    name.includes("lil bible")
+  );
+}
+
+export function seekingToAgentGender(
+  seeking: string | null | undefined,
+): "male" | "female" | null {
+  if (!seeking) return null;
+  const s = seeking.toLowerCase();
+  if (s === "woman" || s === "female") return "female";
+  if (s === "man" || s === "male") return "male";
+  return null;
+}
+
+/**
+ * Tailor AI dating / divinity lists to seeking preference.
+ * Lil' Bible always included; without seeking, only Lil' Bible (no full dump).
+ */
+export function filterPersonasBySeeking<
+  T extends { id?: string; name?: string; slug?: string; gender?: string },
+>(items: T[], seeking: string | null | undefined): T[] {
+  const want = seekingToAgentGender(seeking);
+  return items.filter((item) => {
+    if (isLilBiblePersona(item)) return true;
+    if (!want) return false;
+    return (item.gender || "").toLowerCase() === want;
+  });
+}
+
 export const getAllDatingProfileAgents = (): DatingProfileAgent[] => {
   return VEIL_BLXCKCHAT_PERSONAS.map(buildVeilProfileAgent).sort((a, b) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
   );
 };
 
+export const getDatingProfileAgentsForSeeking = (
+  seeking: string | null | undefined,
+): DatingProfileAgent[] => {
+  return filterPersonasBySeeking(getAllDatingProfileAgents(), seeking);
+};
+
 export const getDatingProfileAgentsByGender = (gender: Gender): DatingProfileAgent[] => {
-  return getAllDatingProfileAgents().filter(agent => agent.gender === gender);
+  return filterPersonasBySeeking(getAllDatingProfileAgents(), gender);
 };
 
 export const getDatingProfileAgentById = (id: string): DatingProfileAgent | undefined => {
