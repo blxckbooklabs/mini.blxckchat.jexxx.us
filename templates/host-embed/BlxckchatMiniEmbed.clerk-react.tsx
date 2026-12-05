@@ -1,4 +1,4 @@
-import { useAuth, useClerk } from "@clerk/clerk-react";
+import { useAuth, useClerk } from "@clerk/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   EMBED_ANCHOR_CLASS,
