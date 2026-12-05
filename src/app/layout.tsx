@@ -5,6 +5,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { AgentProvider } from '@/contexts/AgentContext';
 import { KingdomThemeProvider } from '@/components/kingdom-theme-provider';
 import { Analytics } from '@vercel/analytics/next';
+import { PresenceBeacon } from '@/components/PresenceBeacon';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -70,6 +71,7 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
           )}
         </head>
         <body className="min-h-full flex flex-col bg-background text-foreground">
+          <PresenceBeacon />
           <KingdomThemeProvider>
             <AgentProvider>
               {children}
