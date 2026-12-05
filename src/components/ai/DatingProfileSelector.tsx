@@ -46,6 +46,10 @@ export const DatingProfileSelector: React.FC<DatingProfileSelectorProps> = ({
           {datingProfiles.map(profile => (
             <div 
               key={profile.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Choose ${profile.name}`}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleProfileSelect(profile); } }}
               onClick={() => handleProfileSelect(profile)}
               className={`border rounded-lg p-4 cursor-pointer transition-all hover:shadow-md ${
                 selectedProfile === profile.id 

@@ -69,6 +69,10 @@ export const ChatbotWidget: React.FC = () => {
     return (
       <div 
         className="fixed bottom-6 right-6 z-50 cursor-pointer"
+        role="button"
+        tabIndex={0}
+        aria-label="Open chat"
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleChatWidget(); } }}
         onClick={toggleChatWidget}
       >
         <div className="bg-primary text-white rounded-full p-4 shadow-lg hover:bg-primary-dark transition-colors">
@@ -100,7 +104,7 @@ export const ChatbotWidget: React.FC = () => {
               <path d="M8 9a3 3 0 100-6 3 3 0 000 6zM8 11a6 6 0 016 6H2a6 6 0 016-6zM16 7a1 1 0 10-2 0v1h-1a1 1 0 100 2h1v1a1 1 0 102 0v-1h1a1 1 0 100-2h-1V7z" />
             </svg>
           </button>
-          <button
+          <button aria-label="New conversation"
             onClick={createNewConversation}
             className="p-2 rounded-full hover:bg-primary-dark transition-colors"
           >
@@ -108,7 +112,7 @@ export const ChatbotWidget: React.FC = () => {
               <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
             </svg>
           </button>
-          <button
+          <button aria-label="Close chat"
             onClick={toggleChatWidget}
             className="p-2 rounded-full hover:bg-primary-dark transition-colors"
           >
@@ -206,7 +210,7 @@ export const ChatbotWidget: React.FC = () => {
           className="flex-1 border rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
           disabled={isLoading}
         />
-        <button
+        <button aria-label="Send message"
           type="submit"
           className="bg-primary text-white rounded-r-lg px-4 py-2 hover:bg-primary-dark transition-colors disabled:bg-gray-400"
           disabled={!message.trim() || isLoading}

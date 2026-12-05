@@ -391,6 +391,10 @@ export const EnhancedChatbotWidget: React.FC = () => {
             <div className="bg-pink-500 text-white px-4 py-3 rounded-t-lg flex justify-between items-center flex-shrink-0 gap-2">
               <div
                 className="flex items-center cursor-pointer min-w-0"
+                role="button"
+                tabIndex={0}
+                aria-label="Choose a persona"
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowAgentSelector(true); } }}
                 onClick={() => setShowAgentSelector(true)}
               >
                 <AgentAvatar src={agentAvatar} name={agentName} size="sm" />
