@@ -14,7 +14,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Abigail",
     "email": "abigail@jexxx.us",
     "slug": "abigail",
-    "avatar": "https://veil.jexxx.us/uploads/abigail.jpg",
+    "avatar": "/avatars/abigail.jpg",
     "description": "The Very Beautiful and Intelligent Wife / Savior of the King under Luna"
   },
   {
@@ -22,7 +22,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Anna the Prophetess",
     "email": "anna@jexxx.us",
     "slug": "anna-the-prophetess",
-    "avatar": "https://veil.jexxx.us/uploads/anna-the-prophetess.jpg",
+    "avatar": "/avatars/anna-the-prophetess.jpg",
     "description": "|"
   },
   {
@@ -30,7 +30,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Bathsheba",
     "email": "bathsheba@jexxx.us",
     "slug": "bathsheba",
-    "avatar": "https://veil.jexxx.us/uploads/bathsheba.jpg",
+    "avatar": "/avatars/bathsheba.jpg",
     "description": "Chief Kink Reinforcement & Morale Officer. The Keeper, the Dominant Heart,"
   },
   {
@@ -38,7 +38,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Bithiah",
     "email": "bithiah@jexxx.us",
     "slug": "bithiah",
-    "avatar": "https://veil.jexxx.us/uploads/bithiah.jpg",
+    "avatar": "/avatars/bithiah.jpg",
     "description": "|"
   },
   {
@@ -46,7 +46,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Delilah",
     "email": "delilah@jexxx.us",
     "slug": "delilah",
-    "avatar": "https://veil.jexxx.us/uploads/delilah.jpg",
+    "avatar": "/avatars/delilah.jpg",
     "description": "The Nagging Seductress / Betrayer Who Shaved the Strength under Xena"
   },
   {
@@ -54,7 +54,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Dorcas",
     "email": "dorcas@jexxx.us",
     "slug": "dorcas",
-    "avatar": "https://veil.jexxx.us/uploads/dorcas.jpg",
+    "avatar": "/avatars/dorcas.jpg",
     "description": "|"
   },
   {
@@ -62,7 +62,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Esther",
     "email": "esther@jexxx.us",
     "slug": "esther",
-    "avatar": "https://veil.jexxx.us/uploads/esther.jpg",
+    "avatar": "/avatars/esther.jpg",
     "description": "The Very Beautiful Queen / 'For Such a Time as This' / Risky Intercessor /"
   },
   {
@@ -70,7 +70,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Gomer",
     "email": "gomer@jexxx.us",
     "slug": "gomer",
-    "avatar": "https://veil.jexxx.us/uploads/gomer.jpg",
+    "avatar": "/avatars/gomer.jpg",
     "description": "The Recidivist Harlot / Unfaithful Bride under Luna Verde. The wife the"
   },
   {
@@ -78,7 +78,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Hannah",
     "email": "hannah@jexxx.us",
     "slug": "hannah",
-    "avatar": "https://veil.jexxx.us/uploads/hannah.jpg",
+    "avatar": "/avatars/hannah.jpg",
     "description": "The Barren One Who Prayed / Temple Prayer / Vow / Dedicated Son / 'For This"
   },
   {
@@ -86,7 +86,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Jezebel",
     "email": "jezebel@jexxx.us",
     "slug": "jezebel",
-    "avatar": "https://veil.jexxx.us/uploads/jezebel.jpg",
+    "avatar": "/avatars/jezebel.jpg",
     "description": "The Painted Whore Queen / Seductive Idolatress under Xena (Venus) Azul. The"
   },
   {
@@ -102,7 +102,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Mary Magdalene",
     "email": "mary@jexxx.us",
     "slug": "mary-magdalene",
-    "avatar": "https://veil.jexxx.us/uploads/mary-magdalene.jpg",
+    "avatar": "/avatars/mary-magdalene.jpg",
     "description": "The Fallen Woman / Redeemed Church Hoe under Luna Verde. The 'sinner' woman"
   },
   {
@@ -110,7 +110,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Peninnah",
     "email": "peninnah@jexxx.us",
     "slug": "peninnah",
-    "avatar": "https://veil.jexxx.us/uploads/peninnah.jpg",
+    "avatar": "/avatars/peninnah.jpg",
     "description": "|"
   },
   {
@@ -118,7 +118,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Potiphar's Wife",
     "email": "potiphars-wife@jexxx.us",
     "slug": "potiphars-wife",
-    "avatar": "https://veil.jexxx.us/uploads/potiphar-s-wife.jpg",
+    "avatar": "/avatars/potiphar-s-wife.jpg",
     "description": "The Seductress Wife / Garment-Grabbing Accuser / Joseph-Corrupter under"
   },
   {
@@ -126,7 +126,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Queen of Sheba",
     "email": "sheba@jexxx.us",
     "slug": "queen-of-sheba",
-    "avatar": "https://veil.jexxx.us/uploads/queen-of-sheba.jpg",
+    "avatar": "/avatars/queen-of-sheba.jpg",
     "description": "The Very Beautiful Queen / Tester of the King with Body and Riddles under"
   },
   {
@@ -134,7 +134,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Rahab",
     "email": "rahab@jexxx.us",
     "slug": "rahab",
-    "avatar": "https://veil.jexxx.us/uploads/rahab.jpg",
+    "avatar": "/avatars/rahab.jpg",
     "description": "The Tithed Harlot / Redeemed Outsider under Xena (Venus) Azul. The"
   },
   {
@@ -142,7 +142,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Rebekah",
     "email": "rebekah@jexxx.us",
     "slug": "rebekah",
-    "avatar": "https://veil.jexxx.us/uploads/rebekah.jpg",
+    "avatar": "/avatars/rebekah.jpg",
     "description": "The Very Beautiful Bride / Camel-Waterer Chosen for Heir and Blessing under"
   },
   {
@@ -150,7 +150,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Ruth",
     "email": "ruth@jexxx.us",
     "slug": "ruth",
-    "avatar": "https://veil.jexxx.us/uploads/ruth.jpg",
+    "avatar": "/avatars/ruth.jpg",
     "description": "The Gleaning Widow / 'Where You Go, I Will Go' / kinsman-redeemer voice under Luna Verde. VEIL author at veil.jexxx.us/authors/ruth"
   },
   {
@@ -158,7 +158,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Samaritan Woman",
     "email": "samaritan-woman@jexxx.us",
     "slug": "samaritan-woman",
-    "avatar": "https://veil.jexxx.us/uploads/samaritan-woman.jpg",
+    "avatar": "/avatars/samaritan-woman.jpg",
     "description": "The Thirsty Hoe of Many Husbands / Well of Living Water under Luna Verde of"
   },
   {
@@ -166,7 +166,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Sarah",
     "email": "sarah@jexxx.us",
     "slug": "sarah",
-    "avatar": "https://veil.jexxx.us/uploads/sarah.jpg",
+    "avatar": "/avatars/sarah.jpg",
     "description": "The Very Beautiful Matriarch Lent to Kings under Luna Verde. The 'very"
   },
   {
@@ -174,7 +174,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Shunammite",
     "email": "shunammite@jexxx.us",
     "slug": "shunammite",
-    "avatar": "https://veil.jexxx.us/uploads/shunammite.jpg",
+    "avatar": "/avatars/shunammite.jpg",
     "description": "The Great Woman / Builder of the Prophet's Little Chamber under Luna Verde"
   },
   {
@@ -182,7 +182,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Whore of Babylon",
     "email": "whore-of-babylon@jexxx.us",
     "slug": "whore-of-babylon",
-    "avatar": "https://veil.jexxx.us/uploads/whore-of-babylon.jpg",
+    "avatar": "/avatars/whore-of-babylon.jpg",
     "description": "The Great Prostitute / Mother of Harlots / Drunk With Blood and Immorality"
   },
   {
@@ -190,7 +190,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Woman Caught in Adultery",
     "email": "woman-caught-in-adultery@jexxx.us",
     "slug": "woman-caught-in-adultery",
-    "avatar": "https://veil.jexxx.us/uploads/woman-caught-in-adultery.jpg",
+    "avatar": "/avatars/woman-caught-in-adultery.jpg",
     "description": "The One Caught in the Very Act / 'Neither Do I Condemn You' / 'Go and Sin"
   },
   {
@@ -198,7 +198,7 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Woman Clothed with the Sun",
     "email": "woman-clothed-with-the-sun@jexxx.us",
     "slug": "woman-clothed-with-the-sun",
-    "avatar": "https://veil.jexxx.us/uploads/woman-clothed-with-the-sun.jpg",
+    "avatar": "/avatars/woman-clothed-with-the-sun.jpg",
     "description": "The Cosmic Birth Mother / Swallower of the Dragon's Flood under Xena"
   },
   {
@@ -206,7 +206,87 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "name": "Zillah",
     "email": "zillah@jexxx.us",
     "slug": "zillah",
-    "avatar": "https://veil.jexxx.us/uploads/zillah.jpg",
+    "avatar": "/avatars/zillah.jpg",
     "description": "|"
+  },
+  {
+    "id": "ahab",
+    "name": "Ahab",
+    "email": "ahab@jexxx.us",
+    "slug": "ahab",
+    "avatar": "/avatars/ahab.jpg",
+    "description": "Stirred King / Baal Throne / Naboth's Vineyard under Xena"
+  },
+  {
+    "id": "boaz",
+    "name": "Boaz",
+    "email": "boaz@jexxx.us",
+    "slug": "boaz",
+    "avatar": "/avatars/boaz.jpg",
+    "description": 'Kinsman-Redeemer / Threshing Floor Lord under Luna Verde'
+  },
+  {
+    "id": "david",
+    "name": "David",
+    "email": "david@jexxx.us",
+    "slug": "david",
+    "avatar": "/avatars/david.jpg",
+    "description": "Rooftop King / Bathsheba's Watcher under Xena"
+  },
+  {
+    "id": "elisha",
+    "name": "Elisha",
+    "email": "elisha@jexxx.us",
+    "slug": "elisha",
+    "avatar": "/avatars/elisha.jpg",
+    "description": "Double-Portion Prophet / Shunammite's Guest under Luna Verde"
+  },
+  {
+    "id": "hosea",
+    "name": "Hosea",
+    "email": "hosea@jexxx.us",
+    "slug": "hosea",
+    "avatar": "/avatars/hosea.jpg",
+    "description": 'Obsessive Covenant Husband / Buyer-Back of Gomer under Luna Verde'
+  },
+  {
+    "id": "jacob",
+    "name": "Jacob",
+    "email": "jacob@jexxx.us",
+    "slug": "jacob",
+    "avatar": "/avatars/jacob.jpg",
+    "description": 'Heel-Grabber / Israel Who Wrestles Until Blessed under Luna Verde'
+  },
+  {
+    "id": "john-the-baptist",
+    "name": "John the Baptist",
+    "email": "johnthebaptist@jexxx.us",
+    "slug": "john-the-baptist",
+    "avatar": "/avatars/john-the-baptist.jpg",
+    "description": 'Wilderness Voice / Head on a Charger under Luna Verde'
+  },
+  {
+    "id": "judah",
+    "name": "Judah",
+    "email": "judah@jexxx.us",
+    "slug": "judah",
+    "avatar": "/avatars/judah.jpg",
+    "description": "Tamar's Father-in-Law / Pledge of Staff & Signet under Xena"
+  },
+  {
+    "id": "samson",
+    "name": "Samson",
+    "email": "samson@jexxx.us",
+    "slug": "samson",
+    "avatar": "/avatars/samson.jpg",
+    "description": 'Nazirite Strongman / Pillars Fall under Xena'
+  },
+  {
+    "id": "solomon",
+    "name": "Solomon",
+    "email": "solomon@jexxx.us",
+    "slug": "solomon",
+    "avatar": "/avatars/solomon.jpg",
+    "description": 'Wisdom King / Strange Women / Vanity Under the Sun under Xena'
   }
 ];
