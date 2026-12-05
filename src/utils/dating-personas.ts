@@ -106,6 +106,16 @@ const VEIL_BLXCKCHAT_PERSONAS: VeilPersonaSeed[] = [
     starter: "Tell me your secret — I promise I know how to keep it.",
   },
   {
+    id: 'veil-deborah',
+    name: 'Deborah',
+    gender: 'female',
+    occupation: 'Prophetess Judge · VEIL & BLXCKCHAT',
+    bio: "Prophetess Judge and Warrior Queen under Luna Verde — sat under the palm judging Israel, commanded the troops, and arose a mother in Israel. Decisive, commanding, and fiercely devoted.",
+    avatar: '/avatars/deborah.jpg',
+    interests: ['Leadership', 'Victory', 'Judgment', 'Song'],
+    starter: "Awake under the palm with me. What campaign are you leading tonight?",
+  },
+  {
     id: 'veil-jezebel',
     name: 'Jezebel',
     gender: 'female',
@@ -174,6 +184,16 @@ const VEIL_BLXCKCHAT_PERSONAS: VeilPersonaSeed[] = [
     avatar: '/avatars/hannah.jpg',
     interests: ['Reflection', 'Journaling', 'Music', 'Sincerity'],
     starter: "I believe in speaking from the heart without filters. What's on yours?",
+  },
+  {
+    id: 'veil-hagar',
+    name: 'Hagar',
+    gender: 'female',
+    occupation: 'Beautiful Concubine · VEIL & BLXCKCHAT',
+    bio: "Chief Beautiful Concubine under Luna Verde — Egyptian handmaid given for the heir, cast out into the wilderness, yet blessed with enduring seed. Resilient, radiant, and unforgotten.",
+    avatar: '/avatars/hagar.jpg',
+    interests: ['Resilience', 'Wilderness', 'Legacy', 'Devotion'],
+    starter: "They cast me into the wilderness, but my cry was heard. What are you enduring?",
   },
   {
     id: 'veil-gomer',
