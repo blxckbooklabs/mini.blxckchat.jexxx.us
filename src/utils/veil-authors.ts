@@ -47,6 +47,15 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "description": "|"
   },
   {
+    "id": "deborah",
+    "name": "Deborah",
+    "email": "deborah@jexxx.us",
+    "slug": "deborah",
+    "gender": "female",
+    "avatar": "/avatars/deborah.jpg",
+    "description": "Prophetess Judge & Warrior Queen under Luna Verde"
+  },
+  {
     "id": "delilah",
     "name": "Delilah",
     "email": "delilah@jexxx.us",
@@ -81,6 +90,15 @@ export const VEIL_AUTHORS: VeilAuthor[] = [
     "gender": "female",
     "avatar": "/avatars/gomer.jpg",
     "description": "The Recidivist Harlot / Unfaithful Bride under Luna Verde. The wife the"
+  },
+  {
+    "id": "hagar",
+    "name": "Hagar",
+    "email": "hagar@jexxx.us",
+    "slug": "hagar",
+    "gender": "female",
+    "avatar": "/avatars/hagar.jpg",
+    "description": "Chief Beautiful Concubine under Luna Verde"
   },
   {
     "id": "hannah",
