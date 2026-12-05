@@ -60,6 +60,15 @@ export const EnhancedChatbotWidget: React.FC = () => {
 
   const [message, setMessage] = useState('');
   const [showAgentSelector, setShowAgentSelector] = useState(false);
+  // Escape closes the persona selector.
+  useEffect(() => {
+    if (!showAgentSelector) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAgentSelector(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAgentSelector]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -473,6 +482,9 @@ export const EnhancedChatbotWidget: React.FC = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Choose a persona"
                   className={`${overlayClass} bg-black/40 flex items-center justify-center backdrop-blur-sm`}
                   onClick={() => setShowAgentSelector(false)}
                 >
