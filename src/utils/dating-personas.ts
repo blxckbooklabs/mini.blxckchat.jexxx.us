@@ -386,17 +386,19 @@ export function isLilBiblePersona(item: {
 
 export function seekingToAgentGender(
   seeking: string | null | undefined,
-): "male" | "female" | null {
+): "male" | "female" | "both" | null {
   if (!seeking) return null;
   const s = seeking.toLowerCase();
-  if (s === "woman" || s === "female") return "female";
-  if (s === "man" || s === "male") return "male";
+  if (s === "both" || s === "all" || s === "any") return "both";
+  if (s === "woman" || s === "female" || s === "women") return "female";
+  if (s === "man" || s === "male" || s === "men") return "male";
   return null;
 }
 
 /**
  * Tailor AI dating / divinity lists to seeking preference.
  * Lil' Bible always included; without seeking, only Lil' Bible (no full dump).
+ * seeking both → every gendered persona + Lil' Bible.
  */
 export function filterPersonasBySeeking<
   T extends { id?: string; name?: string; slug?: string; gender?: string },
@@ -405,6 +407,10 @@ export function filterPersonasBySeeking<
   return items.filter((item) => {
     if (isLilBiblePersona(item)) return true;
     if (!want) return false;
+    if (want === "both") {
+      const g = (item.gender || "").toLowerCase();
+      return g === "male" || g === "female";
+    }
     return (item.gender || "").toLowerCase() === want;
   });
 }

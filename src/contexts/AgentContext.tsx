@@ -420,7 +420,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const initializeAgents = async () => {
     setIsLoading(true);
     try {
-      // Seeking preference from Clerk (man|woman) — tailor Biblical divinities + dating pool.
+      // Seeking preference from Clerk (man|woman|both) — tailor Biblical divinities + dating pool.
       // Lil' Bible always included; without seeking, only Lil' Bible (no full roster dump).
       const seekingRaw = user?.unsafeMetadata?.seeking;
       const seeking =
