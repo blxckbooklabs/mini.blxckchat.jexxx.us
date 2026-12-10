@@ -14,7 +14,7 @@ const EMBED_FRAME_ANCESTORS = [
   "https://veil.jexxx.us",
   "https://tv.jexxx.us",
   "https://shop.jexxx.us",
-  "https://cli.jexxx.us",
+  "https://console.jexxx.us",
   "https://links.jexxx.us",
   "https://bible.jexxx.us",
   "https://onlylink.vip",
