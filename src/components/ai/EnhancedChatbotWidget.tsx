@@ -46,6 +46,8 @@ export const EnhancedChatbotWidget: React.FC = () => {
     saveCurrentConversation,
     refreshByok,
     byokSettings,
+    nativeProvider,
+    setNativeProvider,
     error,
     clearError,
     selectAgent,
@@ -414,18 +416,31 @@ export const EnhancedChatbotWidget: React.FC = () => {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                   </div>
-                  {byokSettings?.activeProvider && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenSettings(byokSettings.activeProvider);
-                      }}
-                      title="Active synced model — click to open Provider & Model Settings in BLXCKCHAT"
-                      className="inline-block max-w-[165px] truncate rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-mono leading-tight text-white/95 hover:bg-white/25 transition-colors"
-                    >
-                      {byokSettings.activeProvider}/{byokSettings.model}
-                    </span>
-                  )}
+                  <div
+                    className="mt-1 flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {(['grok', 'venice', 'abliteration'] as const).map((p) => {
+                      const active = nativeProvider === p;
+                      const label =
+                        p === 'grok' ? 'Grok' : p === 'venice' ? 'Venice' : 'Abliteration';
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setNativeProvider(p)}
+                          title={`Switch Mini AI provider to ${label}`}
+                          className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-mono leading-tight transition-colors ${
+                            active
+                              ? 'bg-white text-pink-600 font-semibold shadow-xs'
+                              : 'bg-white/15 text-white/85 hover:bg-white/25'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
               <div className="flex items-center space-x-0.5 shrink-0">

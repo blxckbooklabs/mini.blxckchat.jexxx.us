@@ -6,6 +6,8 @@ import {
 } from '../lib/consume-text-stream';
 import type { AIProvider } from './SolomonAIService';
 
+export type MiniNativeProvider = 'grok' | 'venice' | 'abliteration';
+
 export interface MiniByokStatus {
   authenticated: boolean;
   byokConfigured: boolean;
@@ -41,6 +43,7 @@ export async function streamViaBlxckchat(
   onPartial: (text: string) => void,
   mode: 'venus' | 'innocent' = 'venus',
   connectionContactId?: string,
+  nativeProvider?: MiniNativeProvider,
 ): Promise<string> {
   const res = await fetch(blxckchatApiUrl('/api/mini/agent'), {
     method: 'POST',
@@ -52,6 +55,7 @@ export async function streamViaBlxckchat(
       mode,
       stream: true,
       connectionContactId: connectionContactId || undefined,
+      nativeProvider: nativeProvider || undefined,
     }),
   });
 

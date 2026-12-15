@@ -17,7 +17,13 @@ import {
   blxckchatBridge,
   sortConversationsByRecent,
 } from '../services/BlxckchatBridgeService';
-import { fetchMiniConnections, fetchMiniStatus, streamViaBlxckchat, type MiniConnection } from '../services/MiniBlxckchatApi';
+import {
+  fetchMiniConnections,
+  fetchMiniStatus,
+  streamViaBlxckchat,
+  type MiniConnection,
+  type MiniNativeProvider,
+} from '../services/MiniBlxckchatApi';
 import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
 const BYOK_SETUP_MESSAGE =
@@ -46,6 +52,8 @@ type AgentContextType = AgentState & AgentActions & {
   connectionContactId: string;
   connectionOptions: MiniConnection[];
   setConnectionContactId: (id: string) => void;
+  nativeProvider: MiniNativeProvider;
+  setNativeProvider: (provider: MiniNativeProvider) => void;
 };
 
 // Default solomon agent configuration
@@ -74,6 +82,8 @@ const AgentContext = createContext<AgentContextType>({
   connectionContactId: '',
   connectionOptions: [],
   setConnectionContactId: () => { },
+  nativeProvider: 'grok',
+  setNativeProvider: () => { },
 
   // Actions
   initializeAgents: async () => { },
@@ -151,6 +161,24 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // State initialization
   const [solomon] = useState<SolomonAgent>(defaultSolomonAgent);
+  const [nativeProvider, setNativeProviderState] = useState<MiniNativeProvider>(() => {
+    if (typeof window === 'undefined') return 'grok';
+    const saved = window.localStorage.getItem('blxckchat-mini-native-provider');
+    if (saved === 'grok' || saved === 'venice' || saved === 'abliteration') {
+      return saved;
+    }
+    return 'grok';
+  });
+  const setNativeProvider = useCallback((provider: MiniNativeProvider) => {
+    setNativeProviderState(provider);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('blxckchat-mini-native-provider', provider);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
   const [specializedAgents, setSpecializedAgents] = useState<SpecializedAgent[]>([]);
   const [datingProfileAgents, setDatingProfileAgents] = useState<DatingProfileAgent[]>([]);
   const [conversations, setConversations] = useState<AgentConversation[]>([]);
@@ -352,6 +380,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         },
         undefined,
         connectionContactId || undefined,
+        nativeProvider,
       );
 
       const finalConversation: AgentConversation = {
@@ -1361,6 +1390,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     connectionContactId,
     connectionOptions,
     setConnectionContactId,
+    nativeProvider,
+    setNativeProvider,
 
     // Actions
     initializeAgents,
