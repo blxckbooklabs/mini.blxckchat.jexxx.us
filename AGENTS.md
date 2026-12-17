@@ -18,7 +18,7 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
 
 - **Session**: Clerk auth on `mini.blxckchat.jexxx.us` (same app as `blxckchat.jexxx.us`, separate cookie domain). Clerk JWT sent as Bearer token to `blxckchat.jexxx.us/api/mini/agent`.
 - **Vault CRUD**: All BLXCKBOOK/NXT queries and mutations go through the Kingdom Agent backend (`blxckchat.jexxx.us/api/mini/agent`), not client-side Supabase.
-- **Divinity Grounding** (`src/services/DivinityGroundingService.ts`): Persona-specific system prompt includes CRUD instructions — `account_query` for vault reads, `add_contact`/`update_contact`/`delete_contact`/`add_journal_entry`/`manage_contact_event`/`manage_playlist` for writes.
+- **Divinity Grounding** (`src/services/DivinityGroundingService.ts`): Persona-specific system prompt includes CRUD instructions — `account_query` for vault reads, `add_contact`/`update_contact`/`delete_contact`/`add_journal_entry`/`manage_contact_event`/`manage_playlist`/`generate_call_summary` for writes.
 - **Client Supabase** (`src/lib/supabase.ts`): Dual-schema clients (`supabase`→api schema, `supabaseNxt`→public schema) matching CLI's `createEcosystemClient()`. Used for local conversation persistence; vault queries go through the API.
 - **Embed Contract**: postMessage `{ type: 'blxckchat-mini-embed', action: 'resize'|'auth', ... }` — see Obsidian `08-mini/Embed Replication Guide.md`.
 - **Scroll persistence**: `EnhancedChatbotWidget` saves per-conversation `scrollTop` across bubble collapse/expand (panel unmounts via AnimatePresence).
