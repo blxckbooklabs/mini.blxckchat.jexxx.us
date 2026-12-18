@@ -33,9 +33,12 @@ export function startPresence(opts: {
   const platform = platformLabel(opts.hostname);
   const beat = () => {
     if (document.visibilityState !== "visible") return;
-    // supabase-js sends nothing until the request is awaited or .then()-ed, so this must not be `void`.
-    client.rpc("report_presence", { p_platform: platform }).then(({ error }) => {
-      if (error) console.warn("[presence] could not record activity:", error.message);
+    void opts.getToken().then((token) => {
+      if (!token) return;
+      // supabase-js sends nothing until the request is awaited or .then()-ed, so this must not be `void`.
+      client.rpc("report_presence", { p_platform: platform }).then(({ error }) => {
+        if (error) console.warn("[presence] could not record activity:", error.message);
+      });
     });
   };
   beat();

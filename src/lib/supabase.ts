@@ -5,7 +5,18 @@ import OpenAI from "openai";
 
 declare global {
   interface Window {
-    Clerk?: { session?: { getToken: () => Promise<string | null> } };
+    Clerk?: { session?: { getToken: (opts?: { template?: string }) => Promise<string | null> } };
+  }
+}
+
+async function getSupabaseClerkToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const session = window.Clerk?.session;
+  if (!session) return null;
+  try {
+    return (await session.getToken({ template: "supabase" })) ?? (await session.getToken()) ?? null;
+  } catch {
+    return (await session.getToken().catch(() => null)) ?? null;
   }
 }
 
@@ -60,7 +71,7 @@ const createApiSupabaseClient = (): SupabaseClient => {
       // policies (get_clerk_user_id() reads it via request.jwt.claims).
       // Client is a module-level singleton created outside React, so this
       // reads Clerk's window-attached instance rather than a hook.
-      accessToken: async () => (await window.Clerk?.session?.getToken()) ?? null,
+      accessToken: getSupabaseClerkToken,
     }) as unknown as SupabaseClient;
   }
 };
@@ -91,7 +102,7 @@ const createNxtSupabaseClient = (): SupabaseClient => {
           eventsPerSecond: 10,
         }
       },
-      accessToken: async () => (await window.Clerk?.session?.getToken()) ?? null,
+      accessToken: getSupabaseClerkToken,
     }) as unknown as SupabaseClient;
   }
 };

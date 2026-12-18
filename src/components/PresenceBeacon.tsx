@@ -13,7 +13,7 @@ export function PresenceBeacon() {
     return startPresence({
       url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
       anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
-      getToken: () => getToken(),
+      getToken: () => getToken({ template: "supabase" }).catch(() => getToken()),
       hostname: window.location.hostname,
     });
   }, [isSignedIn, userId, getToken]);

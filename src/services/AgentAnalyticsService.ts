@@ -28,9 +28,11 @@ export class AgentAnalyticsService {
     metadata: Record<string, any> = {}
   ): Promise<void> {
     try {
-      // Validate required parameters
-      if (!userId || !agentId || !interactionType) {
-        console.error('Missing required parameters for agent analytics tracking');
+      // Validate required parameters and skip unauthenticated / pre-hydration writes (RLS rejects anon)
+      if (!userId || userId === 'anonymous' || !agentId || !interactionType) {
+        return;
+      }
+      if (typeof window !== 'undefined' && !window.Clerk?.session) {
         return;
       }
       
