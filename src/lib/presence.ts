@@ -25,7 +25,8 @@ export function startPresence(opts: {
   hostname: string;
 }): () => void {
   if (typeof window === "undefined" || !opts.url || !opts.anonKey) return () => {};
-  if (!opts.hostname.toLowerCase().endsWith("jexxx.us")) return () => {};
+  const normalizedHost = opts.hostname.toLowerCase();
+  if (normalizedHost !== "jexxx.us" && !normalizedHost.endsWith(".jexxx.us")) return () => {};
   const client = createClient(opts.url, opts.anonKey, {
     db: { schema: "public" },
     accessToken: opts.getToken,

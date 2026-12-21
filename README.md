@@ -52,12 +52,6 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ…
 
 Mini does **not** need `SUPABASE_SERVICE_ROLE_KEY` — chat completions and project sync run via BLXCKCHAT APIs (`/api/mini/*`, `/api/projects`, `/api/chats`). Supabase on Mini only backs up `agent_conversations` client-side with Clerk JWT + RLS.
 
-**Optional**
-
-```env
-NEXT_PUBLIC_OPENAI_API_KEY=sk-…   # embeddings only
-```
-
 ### Installation
 ```bash
 pnpm install

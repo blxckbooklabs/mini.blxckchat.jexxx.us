@@ -196,6 +196,10 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Real Clerk userId for persistence (falls back to static key for anon)
   const currentUserId = userId ?? 'current-user';
 
+  const getClerkToken = useCallback(async () => {
+    return getToken({ skipCache: true });
+  }, [getToken]);
+
   const resolveAgentSystemPrompt = useCallback(
     async (agentId: string): Promise<string> => {
       const agent = specializedAgents.find((a) => a.id === agentId);
@@ -203,14 +207,18 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const cached = groundedPromptsRef.current.get(agentId);
       if (cached) return cached;
       try {
-        const res = await fetch(
-          `/api/divinity-context?name=${encodeURIComponent(agent.name)}&slug=${encodeURIComponent(agent.veilSlug)}`,
-        );
-        if (res.ok) {
-          const data = (await res.json()) as { systemPrompt?: string };
-          if (data.systemPrompt) {
-            groundedPromptsRef.current.set(agentId, data.systemPrompt);
-            return data.systemPrompt;
+        const token = await getClerkToken();
+        if (token) {
+          const res = await fetch(
+            `/api/divinity-context?name=${encodeURIComponent(agent.name)}&slug=${encodeURIComponent(agent.veilSlug)}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          if (res.ok) {
+            const data = (await res.json()) as { systemPrompt?: string };
+            if (data.systemPrompt) {
+              groundedPromptsRef.current.set(agentId, data.systemPrompt);
+              return data.systemPrompt;
+            }
           }
         }
       } catch (e) {
@@ -224,12 +232,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return agent.systemPrompt;
       }
     },
-    [specializedAgents],
+    [getClerkToken, specializedAgents],
   );
-
-  const getClerkToken = useCallback(async () => {
-    return getToken({ skipCache: true });
-  }, [getToken]);
 
   const persistConversation = useCallback(
     async (conversation: AgentConversation, agentName: string) => {
@@ -598,8 +602,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await blxckchatBridge.syncConversation(token, synced);
   };
 
-  // Create a new conversation
-  const createNewConversation = async (agentNameInput?: string | any): Promise<string> => {
+  // Create a new conversation and return the created object (avoids stale React state in send paths)
+  const createNewConversationRecord = async (agentNameInput?: string | any): Promise<AgentConversation> => {
     const agentName = typeof agentNameInput === 'string' ? agentNameInput : undefined;
     const ctx = getActiveAgentContext();
     const resolvedName = agentName ?? ctx.name;
@@ -644,7 +648,13 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.error('Failed to track new conversation creation:', error);
     }
 
-    return synced.id;
+    return synced;
+  };
+
+  // Create a new conversation
+  const createNewConversation = async (agentNameInput?: string | any): Promise<string> => {
+    const created = await createNewConversationRecord(agentNameInput);
+    return created.id;
   };
 
   // Select an existing conversation
@@ -734,13 +744,11 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Send a message to Solomon
   const sendMessageToSolomon = async (message: string) => {
-    if (!currentConversation) {
-      await createNewConversation();
-    }
-
     setIsLoading(true);
 
     try {
+      const activeConversation = currentConversation ?? (await createNewConversationRecord());
+
       // Add user message to conversation
       const userMessage: AgentMessage = {
         id: uuidv4(),
@@ -750,7 +758,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
 
       // Update conversation with user message & auto-name if still default
-      const currentTitle = currentConversation!.title;
+      const currentTitle = activeConversation.title;
       const nextTitle =
         !currentTitle ||
         currentTitle === 'New Conversation' ||
@@ -759,9 +767,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : currentTitle;
 
       const updatedConversation = {
-        ...currentConversation!,
+        ...activeConversation,
         title: nextTitle,
-        messages: [...currentConversation!.messages, userMessage],
+        messages: [...activeConversation.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
 
@@ -857,10 +865,6 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Send a message to a specialized agent
   const sendMessageToSpecializedAgent = async (agentId: string, message: string) => {
-    if (!currentConversation) {
-      await createNewConversation();
-    }
-
     setIsLoading(true);
 
     try {
@@ -869,6 +873,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!agent) {
         throw new Error('Agent not found');
       }
+
+      const activeConversation = currentConversation ?? (await createNewConversationRecord(agent.name));
 
       // Add user message to conversation
       const userMessage: AgentMessage = {
@@ -879,7 +885,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
 
       // Update conversation with user message & auto-name if still default
-      const currentTitle = currentConversation!.title;
+      const currentTitle = activeConversation.title;
       const nextTitle =
         !currentTitle ||
         currentTitle === 'New Conversation' ||
@@ -888,9 +894,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : currentTitle;
 
       const updatedConversation = {
-        ...currentConversation!,
+        ...activeConversation,
         title: nextTitle,
-        messages: [...currentConversation!.messages, userMessage],
+        messages: [...activeConversation.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
 
@@ -1000,10 +1006,6 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Send a message to a dating profile agent
   const sendMessageToDatingProfileAgent = async (agentId: string, message: string) => {
-    if (!currentConversation) {
-      await createNewConversation();
-    }
-
     setIsLoading(true);
 
     try {
@@ -1012,6 +1014,8 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!agent) {
         throw new Error('Agent not found');
       }
+
+      const activeConversation = currentConversation ?? (await createNewConversationRecord(agent.name));
 
       // Add user message to conversation
       const userMessage: AgentMessage = {
@@ -1022,7 +1026,7 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
 
       // Update conversation with user message & auto-name if still default
-      const currentTitle = currentConversation!.title;
+      const currentTitle = activeConversation.title;
       const nextTitle =
         !currentTitle ||
         currentTitle === 'New Conversation' ||
@@ -1031,9 +1035,9 @@ export const AgentProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : currentTitle;
 
       const updatedConversation = {
-        ...currentConversation!,
+        ...activeConversation,
         title: nextTitle,
-        messages: [...currentConversation!.messages, userMessage],
+        messages: [...activeConversation.messages, userMessage],
         updatedAt: new Date().toISOString()
       };
 

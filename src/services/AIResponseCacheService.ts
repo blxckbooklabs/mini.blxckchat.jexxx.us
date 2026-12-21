@@ -17,30 +17,24 @@ export class AIResponseCacheService {
 
   constructor() {
     this.cache = new Map<string, CacheEntry>();
-    
-    // Set up periodic cache cleanup
-    setInterval(() => this.cleanupExpiredEntries(), 5 * 60 * 1000); // Clean up every 5 minutes
   }
 
   /**
-   * Generate a cache key from messages
+   * Generate a collision-free cache key from the full message list and model/persona context.
    */
-  private generateCacheKey(messages: AgentMessage[]): string {
-    // We only use the last few messages for the cache key to improve hit rates
-    // while still maintaining context relevance
-    const messagesToConsider = messages.slice(-3);
-    
-    return messagesToConsider.map(msg => 
-      `${msg.role}:${msg.content.substring(0, 100)}`
-    ).join('||');
+  private generateCacheKey(messages: AgentMessage[], contextKey = ''): string {
+    return JSON.stringify({
+      ctx: contextKey,
+      msgs: messages.map((msg) => [msg.role, msg.content]),
+    });
   }
 
   /**
    * Get a cached response if available
    * @returns The cached response or null if not found or expired
    */
-  get(messages: AgentMessage[]): string | null {
-    const key = this.generateCacheKey(messages);
+  get(messages: AgentMessage[], contextKey = ''): string | null {
+    const key = this.generateCacheKey(messages, contextKey);
     const entry = this.cache.get(key);
     
     if (!entry) {
@@ -59,13 +53,21 @@ export class AIResponseCacheService {
   /**
    * Store a response in the cache
    */
-  set(messages: AgentMessage[], response: string, ttl: number = this.DEFAULT_TTL): void {
-    // Check cache size and remove oldest entries if needed
+  set(
+    messages: AgentMessage[],
+    response: string,
+    ttl: number = this.DEFAULT_TTL,
+    contextKey = '',
+  ): void {
+    // Lazily purge expired entries before enforcing size cap (avoids uncleared setInterval leaks)
+    if (this.cache.size >= this.MAX_CACHE_SIZE) {
+      this.cleanupExpiredEntries();
+    }
     if (this.cache.size >= this.MAX_CACHE_SIZE) {
       this.removeOldestEntries(Math.floor(this.MAX_CACHE_SIZE * 0.2)); // Remove 20% of oldest entries
     }
     
-    const key = this.generateCacheKey(messages);
+    const key = this.generateCacheKey(messages, contextKey);
     this.cache.set(key, {
       response,
       timestamp: Date.now(),
@@ -100,8 +102,8 @@ export class AIResponseCacheService {
   /**
    * Invalidate a specific cache entry
    */
-  invalidate(messages: AgentMessage[]): void {
-    const key = this.generateCacheKey(messages);
+  invalidate(messages: AgentMessage[], contextKey = ''): void {
+    const key = this.generateCacheKey(messages, contextKey);
     this.cache.delete(key);
   }
 
@@ -116,9 +118,10 @@ export class AIResponseCacheService {
    * Get cache statistics
    */
   getStats(): { size: number; hitRate: number } {
+    const total = this.hitCount + this.missCount;
     return {
       size: this.cache.size,
-      hitRate: this.hitCount / (this.hitCount + this.missCount)
+      hitRate: total > 0 ? this.hitCount / total : 0
     };
   }
 

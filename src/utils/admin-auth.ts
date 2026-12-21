@@ -4,86 +4,13 @@ export type AuthProvider = 'github' | 'google' | 'notion';
 export type AdminRole = 'super_admin' | 'admin' | 'collaborator';
 
 /**
- * Checks if the user has admin permissions via any supported provider 
- * and determines their appropriate role level
+ * UI-HINT ONLY: Reads Clerk `publicMetadata.role` (server-assigned via Clerk Backend API).
+ * Client-side checks in this module must NEVER be treated as a server-side authorization boundary.
+ * Client-side writes to `publicMetadata` are disabled; role assignment must occur server-side.
  */
 export const checkAdminPermissions = async (user: User | null): Promise<boolean> => {
   if (!user) return false;
-  
-  // First check if user already has a role in metadata
-  const metadata = user.publicMetadata;
-  if (metadata && metadata.role && ['super_admin', 'admin', 'collaborator'].includes(metadata.role as string)) {
-    return true;
-  }
-  
-  let adminRole: AdminRole = 'collaborator'; // Default role for new admins
-  
-  // Check GitHub organization membership (primary authentication method)
-  if (await hasGitHubAdminAccess(user)) {
-    adminRole = 'admin'; // Default GitHub org members to admin role
-    
-    // Super admins can be configured via environment variable
-    const superAdminEmails = process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAILS?.split(',') || [];
-    if (user.primaryEmailAddress && superAdminEmails.includes(user.primaryEmailAddress.emailAddress)) {
-      adminRole = 'super_admin';
-    }
-    
-    // Update user metadata to cache admin status
-    try {
-      await user.update({
-        publicMetadata: {
-          ...metadata,
-          role: adminRole,
-          adminProvider: 'github',
-          roleAssignedAt: new Date().toISOString()
-        }
-      } as any);
-      return true;
-    } catch (error) {
-      console.error("Failed to update user metadata:", error);
-      return true; // Still return true as they have GitHub access
-    }
-  }
-  
-  // Check Google Workspace domain
-  if (await hasGoogleWorkspaceAccess(user)) {
-    // Google Workspace users start as collaborators by default
-    try {
-      await user.update({
-        publicMetadata: {
-          ...metadata,
-          role: 'collaborator',
-          adminProvider: 'google',
-          roleAssignedAt: new Date().toISOString()
-        }
-      } as any);
-      return true;
-    } catch (error) {
-      console.error("Failed to update user metadata:", error);
-      return true;
-    }
-  }
-
-  // Check Notion teamspace access
-  if (await hasNotionAccess(user)) {
-    // Notion teamspace members start as collaborators by default
-    try {
-      await user.update({
-        publicMetadata: {
-          ...metadata,
-          role: 'collaborator',
-          adminProvider: 'notion',
-          roleAssignedAt: new Date().toISOString()
-        }
-      } as any);
-      return true;
-    } catch (error) {
-      console.error("Failed to update user metadata:", error);
-      return true;
-    }
-  }
-  
-  return false;
+  return getUserAdminRole(user) !== null;
 };
 
 /**
@@ -295,75 +222,28 @@ export const hasMinimumRole = (user: User | null, minimumRole: AdminRole): boole
 };
 
 /**
- * Set a user's admin role
- * @param user The user to update
- * @param role The role to assign
- * @param assignedBy The user who assigned the role (for audit purposes)
+ * Role assignment must be executed server-side via Clerk Backend API.
+ * Fails closed in client code.
  */
-export const assignUserRole = async (user: User, role: AdminRole, assignedBy: User): Promise<boolean> => {
-  try {
-    // Only super_admins can assign admin or super_admin roles
-    if ((role === 'admin' || role === 'super_admin') && !isSuperAdmin(assignedBy)) {
-      return false;
-    }
-    
-    // Update the user's metadata with the new role
-    await user.update({
-      publicMetadata: {
-        ...user.publicMetadata,
-        role,
-        roleAssignedAt: new Date().toISOString(),
-        roleAssignedBy: assignedBy.id
-      }
-    } as any);
-    
-    return true;
-  } catch (error) {
-    console.error("Error assigning role:", error);
-    return false;
-  }
+export const assignUserRole = async (_user: User, _role: AdminRole, _assignedBy: User): Promise<boolean> => {
+  console.warn("assignUserRole cannot run client-side; assign roles via Clerk Backend API.");
+  return false;
 };
 
 /**
- * Generate a secure invite code for new admin users
- * @param role The role to assign to the user
- * @param email The email the invite is for (for storage/auditing)
- * @param expiresInDays Number of days until the invite expires
+ * Generate a cryptographically random invite token (must be stored and verified server-side).
  */
-export const generateInviteCode = async (role: AdminRole, email: string, expiresInDays = 7): Promise<string> => {
-  // Generate a random invite code
-  const code = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-  
-  // In a real implementation, you would store this code in a database with:
-  // - The target role
-  // - The email it was generated for
-  // - Expiry date
-  // - Created by user ID
-  
-  console.log(`Generated invite code for ${email} with role ${role}, expires in ${expiresInDays} days`);
-  
-  // For now, we'll just return the code as a placeholder
-  return `${role}-${code}`;
+export const generateInviteCode = async (_role: AdminRole, _email: string, _expiresInDays = 7): Promise<string> => {
+  const bytes = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 };
 
 /**
- * Verify an invite code
- * @param code The invite code to verify
- * @param email The email of the user attempting to use the code
+ * Verify an invite code.
+ * Fails closed client-side: invite codes must be verified against server-side storage
+ * bound to email, expiry, and single-use status.
  */
-export const verifyInviteCode = async (code: string, email: string): Promise<AdminRole | null> => {
-  // In a real implementation, you would:
-  // 1. Look up the code in your database
-  // 2. Verify it's for the correct email
-  // 3. Check it hasn't expired
-  // 4. Check it hasn't been used already
-  
-  console.log(`Verifying invite code for email: ${email}`);
-  
-  // For demonstration purposes, we're using a simple format check
-  if (code.startsWith('super_admin-')) return 'super_admin';
-  if (code.startsWith('admin-')) return 'admin';
-  if (code.startsWith('collaborator-')) return 'collaborator';
-  
+export const verifyInviteCode = async (_code: string, _email: string): Promise<AdminRole | null> => {
   return null;
 };

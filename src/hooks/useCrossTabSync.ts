@@ -7,59 +7,66 @@ export type SyncState = {
   message: string;
 };
 
+const SYNC_KEYS: (keyof SyncState)[] = [
+  'isOpen',
+  'activeAgent',
+  'conversationId',
+  'message',
+];
+
 export function useCrossTabSync(
   currentState: SyncState,
   onReceiveSync: (state: Partial<SyncState>) => void
 ) {
   const channelRef = useRef<BroadcastChannel | null>(null);
-  const isReceivingRef = useRef(false);
+  const onReceiveSyncRef = useRef(onReceiveSync);
+  const pendingReceivedRef = useRef<Partial<SyncState>>({});
   const prevStateRef = useRef<SyncState>(currentState);
 
+  onReceiveSyncRef.current = onReceiveSync;
+
   useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel('blxckchat-mini-sync');
     channelRef.current = channel;
 
     channel.onmessage = (event) => {
-      if (event.data && event.data.type === 'SYNC_STATE') {
-        isReceivingRef.current = true;
-        onReceiveSync(event.data.state);
-        // Reset the flag after a short delay to allow React to process the state update
-        setTimeout(() => {
-          isReceivingRef.current = false;
-        }, 50);
+      if (event.data && event.data.type === 'SYNC_STATE' && event.data.state) {
+        const incoming = event.data.state as Partial<SyncState>;
+        pendingReceivedRef.current = {
+          ...pendingReceivedRef.current,
+          ...incoming,
+        };
+        onReceiveSyncRef.current(incoming);
       }
     };
 
     return () => {
       channel.close();
+      channelRef.current = null;
     };
-  }, [onReceiveSync]);
+  }, []);
 
   useEffect(() => {
-    if (isReceivingRef.current || !channelRef.current) {
+    if (!channelRef.current) {
       prevStateRef.current = currentState;
       return;
     }
 
-    // Only broadcast what actually changed to avoid spamming
     const changes: Partial<SyncState> = {};
     let hasChanges = false;
+    const pending = pendingReceivedRef.current;
 
-    if (currentState.isOpen !== prevStateRef.current.isOpen) {
-      changes.isOpen = currentState.isOpen;
-      hasChanges = true;
-    }
-    if (currentState.activeAgent !== prevStateRef.current.activeAgent) {
-      changes.activeAgent = currentState.activeAgent;
-      hasChanges = true;
-    }
-    if (currentState.conversationId !== prevStateRef.current.conversationId) {
-      changes.conversationId = currentState.conversationId;
-      hasChanges = true;
-    }
-    if (currentState.message !== prevStateRef.current.message) {
-      changes.message = currentState.message;
-      hasChanges = true;
+    for (const key of SYNC_KEYS) {
+      if (currentState[key] !== prevStateRef.current[key]) {
+        if (key in pending && pending[key] === currentState[key]) {
+          delete pending[key];
+          continue;
+        }
+        delete pending[key];
+        (changes as Record<string, unknown>)[key] = currentState[key];
+        hasChanges = true;
+      }
     }
 
     if (hasChanges) {

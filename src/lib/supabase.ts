@@ -1,7 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { createMockSupabaseClient } from "../services/mocks/mockSupabase";
 import axios from "axios";
-import OpenAI from "openai";
 
 declare global {
   interface Window {
@@ -20,24 +19,16 @@ async function getSupabaseClerkToken(): Promise<string | null> {
   }
 }
 
-// Environment variables
+// Environment variables (public-by-design Supabase anon key + endpoint only;
+// secret API keys such as OpenAI/ML keys must never be exposed via NEXT_PUBLIC_*).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const openaiApiKey = process.env.NEXT_PUBLIC_OPENAI_API_KEY || '';
-const mlApiKey = process.env.NEXT_PUBLIC_ML_API_KEY || '';
 const mlApiEndpoint = process.env.NEXT_PUBLIC_ML_API_ENDPOINT || '';
 
 // Environment detection
 const isDevelopment = process.env.NODE_ENV !== 'production';
 const shouldUseMockClient = isDevelopment &&
   (process.env.NEXT_PUBLIC_USE_MOCK_SUPABASE === "true" || !supabaseUrl || !supabaseAnonKey);
-
-// Validate production environment
-if (!isDevelopment && (!supabaseUrl || !supabaseAnonKey)) {
-  console.error("CRITICAL: Missing Supabase environment variables in production");
-  // Do not throw here, as it crashes the entire app before any UI can render.
-  // We will let createSupabaseClient fail gracefully or use a fallback.
-}
 
 /**
  * Create and configure the Supabase client for the `api` schema (BLXCKBOOK vault tables).
@@ -47,33 +38,31 @@ const createApiSupabaseClient = (): SupabaseClient => {
   if (shouldUseMockClient) {
     console.warn("Using mock Supabase client for development");
     return createMockSupabaseClient() as unknown as SupabaseClient;
-  } else if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("Cannot create Supabase client: Missing Keys.");
-    // Return a dummy object or mock to satisfy type safety without crashing immediately,
-    // or force mock fallback if critical. For now, let's fallback to mock to keep UI alive.
-    return createMockSupabaseClient() as unknown as SupabaseClient;
-  } else {
-    console.log("Using real Supabase client");
-    return createClient(supabaseUrl, supabaseAnonKey, {
-      db: {
-        schema: 'api'
-      },
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-      },
-      realtime: {
-        params: {
-          eventsPerSecond: 10,
-        }
-      },
-      // Passes the signed-in Clerk user's session token to Supabase's RLS
-      // policies (get_clerk_user_id() reads it via request.jwt.claims).
-      // Client is a module-level singleton created outside React, so this
-      // reads Clerk's window-attached instance rather than a hook.
-      accessToken: getSupabaseClerkToken,
-    }) as unknown as SupabaseClient;
   }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error(
+      "CRITICAL: Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY in production",
+    );
+  }
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    db: {
+      schema: 'api'
+    },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 10,
+      }
+    },
+    // Passes the signed-in Clerk user's session token to Supabase's RLS
+    // policies (get_clerk_user_id() reads it via request.jwt.claims).
+    // Client is a module-level singleton created outside React, so this
+    // reads Clerk's window-attached instance rather than a hook.
+    accessToken: getSupabaseClerkToken,
+  }) as unknown as SupabaseClient;
 };
 
 /**
@@ -84,27 +73,27 @@ const createNxtSupabaseClient = (): SupabaseClient => {
   if (shouldUseMockClient) {
     console.warn("Using mock Supabase client for NXT (development)");
     return createMockSupabaseClient() as unknown as SupabaseClient;
-  } else if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("Cannot create NXT Supabase client: Missing Keys.");
-    return createMockSupabaseClient() as unknown as SupabaseClient;
-  } else {
-    console.log("Using real Supabase client (public schema)");
-    return createClient(supabaseUrl, supabaseAnonKey, {
-      db: {
-        schema: 'public'
-      },
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-      },
-      realtime: {
-        params: {
-          eventsPerSecond: 10,
-        }
-      },
-      accessToken: getSupabaseClerkToken,
-    }) as unknown as SupabaseClient;
   }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error(
+      "CRITICAL: Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY in production",
+    );
+  }
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    db: {
+      schema: 'public'
+    },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 10,
+      }
+    },
+    accessToken: getSupabaseClerkToken,
+  }) as unknown as SupabaseClient;
 };
 
 // Create the Supabase client instances (dual-schema pattern matching CLI's createEcosystemClient())
@@ -126,34 +115,12 @@ export function createDualSchemaClients(): {
 }
 
 /**
- * Create an OpenAI client for embeddings and completions
+ * Client-side OpenAI embeddings are disabled to prevent secret key exposure in the browser bundle.
+ * Embeddings must be generated server-side via an authenticated API route.
  */
-export const openai = openaiApiKey
-  ? new OpenAI({ apiKey: openaiApiKey })
-  : null;
-
-/**
- * Generate an embedding using OpenAI
- * @param text The text to embed
- * @returns The embedding vector
- */
-export async function generateEmbedding(text: string): Promise<number[] | null> {
-  if (!openai) {
-    console.warn("OpenAI client not initialized, embeddings unavailable");
-    return null;
-  }
-
-  try {
-    const response = await openai.embeddings.create({
-      model: "text-embedding-3-small",
-      input: text,
-    });
-
-    return response.data[0].embedding;
-  } catch (error) {
-    console.error("Error generating embedding:", error);
-    return null;
-  }
+export async function generateEmbedding(_text: string): Promise<number[] | null> {
+  console.warn("Client-side OpenAI embeddings are disabled; use a server-side API route.");
+  return null;
 }
 
 /**
@@ -237,20 +204,23 @@ export async function searchSimilarContent(
   }
 }
 
-// ML client for compatibility with existing code
+// ML client for compatibility with existing code (caller must pass a runtime token; never read secret keys from NEXT_PUBLIC_*)
 export const createMLClient = ({
-  apiKey = mlApiKey,
+  apiKey,
   endpoint = mlApiEndpoint,
 }: {
   apiKey?: string;
   endpoint?: string;
 } = {}) => {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
   return axios.create({
     baseURL: endpoint || "",
-    headers: {
-      Authorization: `Bearer ${apiKey || ""}`,
-      "Content-Type": "application/json",
-    },
+    headers,
   });
 };
 

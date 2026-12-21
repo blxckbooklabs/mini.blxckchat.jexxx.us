@@ -24,6 +24,8 @@ export interface CompletionOptions {
   apiKey: string;
   provider?: AIProvider;
   model?: string;
+  abortSignal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export class SolomonAIService {
@@ -67,14 +69,21 @@ export class SolomonAIService {
   }
 
   async getCompletion(messages: AgentMessage[], options: CompletionOptions): Promise<string> {
-    const cachedResponse = aiResponseCache.get(messages);
+    const {
+      apiKey,
+      provider = this.defaultProvider,
+      model = this.defaultModel,
+      abortSignal,
+      timeoutMs = 60_000,
+    } = options;
+    const cacheContext = `${provider}:${model}`;
+
+    const cachedResponse = aiResponseCache.get(messages, cacheContext);
     if (cachedResponse) {
       aiResponseCache.recordHit();
       return cachedResponse;
     }
     aiResponseCache.recordMiss();
-
-    const { apiKey, provider = this.defaultProvider, model = this.defaultModel } = options;
 
     if (!apiKey) {
       throw new Error("No API key provided. Please set up your BYOK key in BLXCKCHAT.");
@@ -82,12 +91,14 @@ export class SolomonAIService {
 
     try {
       const aiModel = this.buildModel(provider, apiKey, model);
+      const signal = abortSignal ?? AbortSignal.timeout(timeoutMs);
       const { text } = await generateText({
         model: aiModel as never,
         messages: this.formatMessages(messages),
+        abortSignal: signal,
       });
 
-      aiResponseCache.set(messages, text);
+      aiResponseCache.set(messages, text, undefined, cacheContext);
       return text;
     } catch (error) {
       console.error(`Error calling ${provider} API via Vercel SDK:`, error);

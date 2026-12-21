@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const EMBED_FRAME_ANCESTORS = [
+const PROD_EMBED_FRAME_ANCESTORS = [
   "'self'",
   "https://jexxx.us",
   "https://www.jexxx.us",
@@ -18,10 +18,27 @@ const EMBED_FRAME_ANCESTORS = [
   "https://links.jexxx.us",
   "https://bible.jexxx.us",
   "https://onlylink.vip",
+];
+
+const DEV_EMBED_FRAME_ANCESTORS = [
   "http://localhost:5173",
   "http://localhost:3000",
   "http://127.0.0.1:5173",
+];
+
+const EMBED_FRAME_ANCESTORS = [
+  ...PROD_EMBED_FRAME_ANCESTORS,
+  ...(process.env.NODE_ENV !== "production" ? DEV_EMBED_FRAME_ANCESTORS : []),
 ].join(" ");
+
+const BASE_SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+];
 
 const nextConfig: NextConfig = {
   async headers() {
@@ -29,9 +46,21 @@ const nextConfig: NextConfig = {
       {
         source: "/embed",
         headers: [
+          ...BASE_SECURITY_HEADERS,
           {
             key: "Content-Security-Policy",
             value: `frame-ancestors ${EMBED_FRAME_ANCESTORS};`,
+          },
+        ],
+      },
+      {
+        source: "/((?!embed(?:/|$)).*)",
+        headers: [
+          ...BASE_SECURITY_HEADERS,
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none';",
           },
         ],
       },

@@ -1,11 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { checkRateLimit, getClientIp, verifyRequestAuth } from "@/lib/server-auth";
+import { MINI_EMBED_PARENT_ORIGINS } from "@/lib/embed-constants";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const DEFAULT_VOICE = "en-US-AriaNeural";
-const MAX_TEXT = 5000;
+const MAX_TEXT = 4800;
+const RATE_LIMIT_MAX = 20;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+
+const ALLOWED_ORIGINS = new Set<string>([
+  "https://mini.blxckchat.jexxx.us",
+  ...MINI_EMBED_PARENT_ORIGINS,
+]);
+
+function isAllowedOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  if (origin === req.nextUrl.origin) return true;
+  return ALLOWED_ORIGINS.has(origin);
+}
 
 function escapeXml(text: string): string {
   return text
@@ -29,6 +45,20 @@ function resolveVoice(voice?: unknown): string {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+
+  const auth = await verifyRequestAuth(req);
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rateKey = `tts:${auth.userId}:${getClientIp(req)}`;
+  if (!checkRateLimit(rateKey, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS)) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = (await req.json().catch(() => ({}))) as {
       text?: unknown;
@@ -61,16 +91,14 @@ export async function POST(req: NextRequest) {
       headers: {
         "Content-Type": "audio/mpeg",
         "Content-Length": String(buf.length),
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "private, max-age=86400",
         "X-TTS-Voice": voice,
       },
     });
   } catch (err) {
+    console.error("[tts] audio generation failed:", err);
     return NextResponse.json(
-      {
-        error: "Failed to generate audio",
-        message: err instanceof Error ? err.message : String(err),
-      },
+      { error: "Failed to generate audio" },
       { status: 500 },
     );
   }

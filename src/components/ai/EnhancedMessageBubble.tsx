@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useState } from 'react';
-import { useUser } from '@clerk/nextjs';
+import { useAuth, useUser } from '@clerk/nextjs';
 import { Copy, Check, Volume2, VolumeX } from 'lucide-react';
 import { AgentMessage } from '../../types/ai-agent';
 import { AgentAvatar } from './AgentAvatar';
@@ -9,7 +9,11 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import remarkGfm from 'remark-gfm';
 import { ChatMarkdownLink } from '../../lib/chat-links';
+import { MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed-constants';
 import '../../lib/chat-links.css';
+
+const NEURAL_VOICE_RE = /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+Neural$/u;
+const ALLOWED_VOICE_SYNC_ORIGINS = new Set<string>(MINI_EMBED_PARENT_ORIGINS);
 
 interface MessageBubbleProps {
   message: AgentMessage;
@@ -29,6 +33,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   isTyping = false 
 }) => {
   const { user } = useUser();
+  const { getToken } = useAuth();
   const isUser = message.role === 'user';
   const streaming = isStreamingMessage(message, isTyping);
   const showTypingHearts = streaming && !message.content.trim();
@@ -135,9 +140,17 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           (typeof window !== 'undefined' ? localStorage.getItem('jexxxus.tts.voice') : null) ||
           (typeof user?.unsafeMetadata?.ttsVoice === 'string' && user.unsafeMetadata.ttsVoice) ||
           'en-US-AriaNeural';
+        const token = await getToken().catch(() => null);
+        if (!token) {
+          if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+          return;
+        }
         const res = await fetch('/api/v1/tts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({
             text: cleanText,
             voice: syncedVoice,
@@ -166,14 +179,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         if (session === ttsSessionRef.current) fallbackBrowserSpeech();
       }
     })();
-  }, [message.content, message.id, speakingId, stopSpeaking, user]);
+  }, [getToken, message.content, message.id, speakingId, stopSpeaking, user]);
 
-  // Listen for live cross-origin voice updates posted by host pages (VEIL, Bible, etc.)
+  // Listen for live cross-origin voice updates posted by allowlisted host pages (VEIL, Bible, etc.)
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.type === 'JEXXXUS_TTS_VOICE_SYNC' && typeof e.data.voice === 'string') {
+      const originAllowed =
+        e.origin === window.location.origin || ALLOWED_VOICE_SYNC_ORIGINS.has(e.origin);
+      if (!originAllowed) return;
+      if (window.parent !== window && e.source !== window.parent) return;
+      if (
+        e.data?.type === 'JEXXXUS_TTS_VOICE_SYNC' &&
+        typeof e.data.voice === 'string' &&
+        NEURAL_VOICE_RE.test(e.data.voice.trim())
+      ) {
         try {
-          localStorage.setItem('jexxxus.tts.voice', e.data.voice);
+          localStorage.setItem('jexxxus.tts.voice', e.data.voice.trim());
         } catch {
           /* ignore */
         }

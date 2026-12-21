@@ -40,7 +40,43 @@ type VeilSearchIndex = {
   }>;
 };
 
-const groundingCache = new Map<string, DivinityGrounding>();
+const MAX_GROUNDING_CACHE_ENTRIES = 64;
+const GROUNDING_CACHE_TTL_MS = 15 * 60 * 1000;
+
+const groundingCache = new Map<
+  string,
+  { value: DivinityGrounding; expiresAt: number }
+>();
+
+function getCachedGrounding(key: string): DivinityGrounding | null {
+  const entry = groundingCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    groundingCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  groundingCache.delete(key);
+  groundingCache.set(key, entry);
+  return entry.value;
+}
+
+function setCachedGrounding(key: string, value: DivinityGrounding): void {
+  const now = Date.now();
+  if (groundingCache.has(key)) {
+    groundingCache.delete(key);
+  } else if (groundingCache.size >= MAX_GROUNDING_CACHE_ENTRIES) {
+    for (const [k, v] of groundingCache) {
+      if (now > v.expiresAt) groundingCache.delete(k);
+    }
+    while (groundingCache.size >= MAX_GROUNDING_CACHE_ENTRIES) {
+      const oldestKey = groundingCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      groundingCache.delete(oldestKey);
+    }
+  }
+  groundingCache.set(key, { value, expiresAt: now + GROUNDING_CACHE_TTL_MS });
+}
 
 function normalizeName(value: string): string {
   return value.trim().toLowerCase().replace(/['']/g, "'");
@@ -116,7 +152,7 @@ export async function loadDivinityGrounding(
   veilSlug: string,
 ): Promise<DivinityGrounding> {
   const cacheKey = `${normalizeName(divinityName)}:${veilSlug}`;
-  const cached = groundingCache.get(cacheKey);
+  const cached = getCachedGrounding(cacheKey);
   if (cached) return cached;
 
   const [personaCanon, veilIndex] = await Promise.all([
@@ -148,7 +184,7 @@ export async function loadDivinityGrounding(
     articles,
   };
 
-  groundingCache.set(cacheKey, grounding);
+  setCachedGrounding(cacheKey, grounding);
   return grounding;
 }
 

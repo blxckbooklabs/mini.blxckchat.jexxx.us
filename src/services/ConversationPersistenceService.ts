@@ -15,6 +15,7 @@ export interface PersistedConversation {
  */
 export class ConversationPersistenceService {
   private apiBase = 'https://blxckchat.jexxx.us';
+  private projectEnsureLocks = new Map<string, Promise<string | null>>();
 
   // Map Mini message to BLXCKCHAT message
   private mapToBlxckchatMessages(messages: AgentMessage[]) {
@@ -37,9 +38,24 @@ export class ConversationPersistenceService {
   }
 
   /**
-   * Helper to find or create a project for a specific Divinity agent in BLXCKCHAT
+   * Helper to find or create a project for a specific Divinity agent in BLXCKCHAT.
+   * Deduplicates concurrent lookups/creates per agent name via an in-flight promise lock.
    */
   private async getOrCreateProjectForAgent(agentName: string, token: string): Promise<string | null> {
+    const lockKey = agentName.trim().toLowerCase();
+    const inFlight = this.projectEnsureLocks.get(lockKey);
+    if (inFlight) return inFlight;
+
+    const promise = this.getOrCreateProjectForAgentImpl(agentName, token);
+    this.projectEnsureLocks.set(lockKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.projectEnsureLocks.delete(lockKey);
+    }
+  }
+
+  private async getOrCreateProjectForAgentImpl(agentName: string, token: string): Promise<string | null> {
     try {
       const res = await fetch(`${this.apiBase}/api/projects`, {
         method: 'GET',
@@ -92,7 +108,7 @@ export class ConversationPersistenceService {
       }
 
       // Check if chat already exists in BLXCKCHAT
-      const chatsRes = await fetch(`${this.apiBase}/api/chats?projectId=${projectId}`, {
+      const chatsRes = await fetch(`${this.apiBase}/api/chats?projectId=${encodeURIComponent(projectId)}`, {
         method: 'GET',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -190,7 +206,7 @@ export class ConversationPersistenceService {
   async deleteConversation(conversationId: string, token: string): Promise<void> {
     try {
       if (!token) return;
-      const res = await fetch(`${this.apiBase}/api/chats?id=${conversationId}`, {
+      const res = await fetch(`${this.apiBase}/api/chats?id=${encodeURIComponent(conversationId)}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
