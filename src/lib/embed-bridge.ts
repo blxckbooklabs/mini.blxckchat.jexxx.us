@@ -19,6 +19,13 @@ export type EmbedAuthMessage = {
   mode: EmbedAuthMode;
 };
 
+export type EmbedDragMessage = {
+  type: typeof EMBED_MESSAGE_TYPE;
+  action: 'drag';
+  dx: number;
+  dy: number;
+};
+
 export type EmbedAuthSyncMessage = {
   type: typeof EMBED_MESSAGE_TYPE;
   action: 'auth-sync';
@@ -48,6 +55,12 @@ export function postEmbedDimensions(
 export function postEmbedAuthRequest(mode: EmbedAuthMode = 'sign-in'): void {
   if (typeof window === 'undefined' || window.parent === window) return;
   const message: EmbedAuthMessage = { type: EMBED_MESSAGE_TYPE, action: 'auth', mode };
+  window.parent.postMessage(message, '*');
+}
+
+export function postEmbedDrag(dx: number, dy: number): void {
+  if (typeof window === 'undefined' || window.parent === window) return;
+  const message: EmbedDragMessage = { type: EMBED_MESSAGE_TYPE, action: 'drag', dx, dy };
   window.parent.postMessage(message, '*');
 }
 

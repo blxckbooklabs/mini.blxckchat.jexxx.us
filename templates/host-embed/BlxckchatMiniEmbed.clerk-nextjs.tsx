@@ -7,13 +7,19 @@ import {
   EMBED_MESSAGE_TYPE,
   MINI_EMBED_ORIGIN,
   MINI_EMBED_URL,
+  type BubbleOffset,
   type EmbedMessage,
   type EmbedSize,
   type PanelState,
   CLOSED_SIZE,
+  applyDragDelta,
+  clampBubbleOffset,
   clampOpenSize,
   clerkEmbedModalOptions,
+  parseDragMessage,
   parseResizeMessage,
+  readSavedBubbleOffset,
+  saveBubbleOffset,
   shellRadiusClass,
 } from "./blxckchat-mini-embed-host";
 
@@ -22,12 +28,18 @@ import {
  * Mount inside ClerkThemeProvider in root layout.tsx.
  */
 export function BlxckchatMiniEmbed() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const wasSignedInRef = useRef<boolean | null>(null);
   const [size, setSize] = useState<EmbedSize>({ ...CLOSED_SIZE });
   const [panelState, setPanelState] = useState<PanelState>("closed");
+  const [bubbleOffset, setBubbleOffset] = useState<BubbleOffset | null>(null);
   const { openSignIn, openSignUp } = useClerk();
   const { isSignedIn } = useAuth();
+
+  useEffect(() => {
+    setBubbleOffset(readSavedBubbleOffset());
+  }, []);
 
   const applyOpenSize = useCallback(() => {
     setPanelState("open");
@@ -57,6 +69,21 @@ export function BlxckchatMiniEmbed() {
         return;
       }
 
+      const drag = parseDragMessage(event.data);
+      if (drag) {
+        setBubbleOffset((prev) => {
+          const next = applyDragDelta(
+            prev,
+            containerRef.current,
+            drag.dx,
+            drag.dy,
+          );
+          saveBubbleOffset(next);
+          return next;
+        });
+        return;
+      }
+
       const parsed = parseResizeMessage(event.data);
       if (!parsed) return;
       setPanelState(parsed.state);
@@ -67,8 +94,13 @@ export function BlxckchatMiniEmbed() {
   }, [openSignIn, openSignUp]);
 
   useEffect(() => {
-    if (panelState !== "open") return undefined;
-    const onResize = () => applyOpenSize();
+    const onResize = () => {
+      if (panelState === "open") {
+        applyOpenSize();
+      } else {
+        setBubbleOffset((prev) => (prev ? clampBubbleOffset(prev) : prev));
+      }
+    };
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
     return () => {
@@ -91,8 +123,15 @@ export function BlxckchatMiniEmbed() {
 
   return (
     <div
+      ref={containerRef}
       className={`${EMBED_ANCHOR_CLASS} ${shellRadiusClass(size)}`}
-      style={{ width: size.width, height: size.height }}
+      style={{
+        width: size.width,
+        height: size.height,
+        ...(panelState === "closed" && bubbleOffset
+          ? { right: bubbleOffset.right, bottom: bubbleOffset.bottom }
+          : {}),
+      }}
     >
       <iframe
         ref={iframeRef}

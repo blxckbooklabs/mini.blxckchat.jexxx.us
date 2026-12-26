@@ -12,7 +12,7 @@ import { sortConversationsByRecent } from '../../services/BlxckchatBridgeService
 import { useEmbedMode } from '../../contexts/EmbedModeContext';
 import { useEmbedSizeReporter } from '../../hooks/useEmbedResize';
 import { MINI_EMBED_OPEN_SIZE, MINI_EMBED_PARENT_ORIGINS } from '../../lib/embed-constants';
-import { postEmbedAuthRequest, postEmbedDimensions, EMBED_MESSAGE_TYPE, isEmbedPrefillMessage } from '../../lib/embed-bridge';
+import { postEmbedAuthRequest, postEmbedDimensions, postEmbedDrag, EMBED_MESSAGE_TYPE, isEmbedPrefillMessage } from '../../lib/embed-bridge';
 import { useEmbedAuthSync } from '../../hooks/useEmbedAuthSync';
 import { useCrossTabSync } from '../../hooks/useCrossTabSync';
 import { track } from '@vercel/analytics';
@@ -362,6 +362,62 @@ export const EnhancedChatbotWidget: React.FC = () => {
     toggleChatWidget();
   };
 
+  const dragStateRef = useRef<{
+    pointerId: number;
+    lastScreenX: number;
+    lastScreenY: number;
+    totalDist: number;
+    dragged: boolean;
+  } | null>(null);
+
+  const handleBubblePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isEmbed) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      lastScreenX: e.screenX,
+      lastScreenY: e.screenY,
+      totalDist: 0,
+      dragged: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleBubblePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.screenX - drag.lastScreenX;
+    const dy = e.screenY - drag.lastScreenY;
+    drag.lastScreenX = e.screenX;
+    drag.lastScreenY = e.screenY;
+    drag.totalDist += Math.hypot(dx, dy);
+    if (drag.totalDist >= 5) {
+      drag.dragged = true;
+      if (dx !== 0 || dy !== 0) {
+        postEmbedDrag(dx, dy);
+      }
+    }
+  };
+
+  const handleBubblePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    const wasDragged = drag.dragged;
+    dragStateRef.current = null;
+    if (!wasDragged) {
+      handleOpenWidget();
+    }
+  };
+
   return (
     <div
       className={
@@ -378,8 +434,14 @@ export const EnhancedChatbotWidget: React.FC = () => {
             animate={bubbleMotion.animate}
             exit={bubbleMotion.exit}
             transition={{ duration: 0.2 }}
-            className={`${dockClass} cursor-pointer`}
-            onClick={handleOpenWidget}
+            className={`${dockClass} cursor-grab active:cursor-grabbing select-none`}
+            style={isEmbed ? { touchAction: 'none' } : undefined}
+            onPointerDown={isEmbed ? handleBubblePointerDown : undefined}
+            onPointerMove={isEmbed ? handleBubblePointerMove : undefined}
+            onPointerUp={isEmbed ? handleBubblePointerEnd : undefined}
+            onPointerCancel={isEmbed ? handleBubblePointerEnd : undefined}
+            onClick={isEmbed ? undefined : handleOpenWidget}
+            title={isEmbed ? 'Tap to open BLXCKCHAT Mini · Drag to move' : 'Open BLXCKCHAT Mini'}
           >
             <div className="bg-pink-500 text-white rounded-full p-4 shadow-lg hover:bg-pink-600 transition-colors">
               <ChatCircleIcon className="w-6 h-6" />

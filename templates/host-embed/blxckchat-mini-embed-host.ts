@@ -11,8 +11,11 @@ export const CLOSED_SIZE = { width: 80, height: 80 } as const;
 export const OPEN_SIZE_DESKTOP = { width: 480, height: 560 } as const;
 
 export type EmbedSize = { width: number; height: number };
+export type BubbleOffset = { right: number; bottom: number };
 export type PanelState = "open" | "closed";
 export type AuthMode = "sign-in" | "sign-up";
+
+export const BUBBLE_OFFSET_STORAGE_KEY = "jexxxus.mini_bubble_offset_v1";
 
 export type EmbedMessage = {
   type?: string;
@@ -21,6 +24,8 @@ export type EmbedMessage = {
   mode?: AuthMode;
   width?: number;
   height?: number;
+  dx?: number;
+  dy?: number;
 };
 
 /** Tailwind anchor — safe areas + responsive inset (mobile / tablet / desktop). */
@@ -105,6 +110,88 @@ export function parseResizeMessage(
     state,
     size: state === "open" ? clampOpenSize() : { ...CLOSED_SIZE },
   };
+}
+
+export function parseDragMessage(
+  data: unknown,
+): { dx: number; dy: number } | null {
+  if (!data || typeof data !== "object") return null;
+  const msg = data as EmbedMessage;
+  if (msg.type !== EMBED_MESSAGE_TYPE || msg.action !== "drag") return null;
+  if (typeof msg.dx !== "number" || typeof msg.dy !== "number") return null;
+  if (!Number.isFinite(msg.dx) || !Number.isFinite(msg.dy)) return null;
+  return { dx: msg.dx, dy: msg.dy };
+}
+
+export function clampBubbleOffset(
+  offset: BubbleOffset,
+  size: EmbedSize = CLOSED_SIZE,
+): BubbleOffset {
+  if (typeof window === "undefined") return offset;
+  const margin = 8;
+  const maxRight = Math.max(margin, window.innerWidth - size.width - margin);
+  const maxBottom = Math.max(margin, window.innerHeight - size.height - margin);
+  return {
+    right: Math.round(Math.min(maxRight, Math.max(margin, offset.right))),
+    bottom: Math.round(Math.min(maxBottom, Math.max(margin, offset.bottom))),
+  };
+}
+
+export function readSavedBubbleOffset(): BubbleOffset | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(BUBBLE_OFFSET_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BubbleOffset>;
+    if (
+      typeof parsed.right === "number" &&
+      Number.isFinite(parsed.right) &&
+      typeof parsed.bottom === "number" &&
+      Number.isFinite(parsed.bottom)
+    ) {
+      return clampBubbleOffset({ right: parsed.right, bottom: parsed.bottom });
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
+
+export function saveBubbleOffset(offset: BubbleOffset): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      BUBBLE_OFFSET_STORAGE_KEY,
+      JSON.stringify(offset),
+    );
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function applyDragDelta(
+  current: BubbleOffset | null,
+  containerEl: HTMLElement | null,
+  dx: number,
+  dy: number,
+  size: EmbedSize = CLOSED_SIZE,
+): BubbleOffset {
+  let base: BubbleOffset;
+  if (current) {
+    base = current;
+  } else if (containerEl && typeof window !== "undefined") {
+    const rect = containerEl.getBoundingClientRect();
+    base = {
+      right: window.innerWidth - rect.right,
+      bottom: window.innerHeight - rect.bottom,
+    };
+  } else {
+    base = { right: 16, bottom: 16 };
+  }
+  return clampBubbleOffset(
+    { right: base.right - dx, bottom: base.bottom - dy },
+    size,
+  );
 }
 
 export function hostAuthRedirect() {
