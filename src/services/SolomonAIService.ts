@@ -86,7 +86,7 @@ export class SolomonAIService {
     aiResponseCache.recordMiss();
 
     if (!apiKey) {
-      throw new Error("No API key provided. Please set up your BYOK key in BLXCKCHAT.");
+      throw new Error("Platform-native AI session unavailable. Please sign in at blxckchat.jexxx.us/chat.");
     }
 
     try {

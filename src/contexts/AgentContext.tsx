@@ -27,7 +27,7 @@ import {
 import { buildGroundedPromptForDivinity } from '../services/DivinityGroundingService';
 
 const BYOK_SETUP_MESSAGE =
-  "Welcome! To chat with me, please set up your API key by clicking the settings gear icon (⚙️) in the top right of this chat bubble, or by visiting [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat) directly.";
+  "Welcome! Sign in to your JEXXXUS account to chat with platform-native AI, or manage your settings at [blxckchat.jexxx.us/chat](https://blxckchat.jexxx.us/chat).";
 import { conversationPersistenceService } from '../services/ConversationPersistenceService';
 import { agentAnalyticsService } from '../services/AgentAnalyticsService';
 import { SOLOMON_SYSTEM_PROMPT, getAllSpecializedAgents, getRandomDivinity } from '../utils/agent-personas';
