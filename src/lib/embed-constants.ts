@@ -36,6 +36,7 @@ export const MINI_EMBED_PARENT_ORIGINS = [
   'https://veil.jexxx.us',
   'https://tv.jexxx.us',
   'https://shop.jexxx.us',
+  'https://play.jexxx.us',
   'https://console.jexxx.us',
   'https://links.jexxx.us',
   'https://bible.jexxx.us',
