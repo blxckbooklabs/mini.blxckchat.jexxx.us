@@ -86,6 +86,7 @@ export async function completeViaBlxckchat(
 export interface MiniConnection {
   id: string;
   name: string;
+  avatar_url?: string | null;
 }
 
 /** The signed-in user's connections for the connection picker. Owner-scoped server-side. */

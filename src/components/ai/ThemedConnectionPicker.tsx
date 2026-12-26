@@ -22,6 +22,7 @@ export const ThemedConnectionPicker: React.FC<ThemedConnectionPickerProps> = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -35,8 +36,36 @@ export const ThemedConnectionPicker: React.FC<ThemedConnectionPickerProps> = ({
     const list = q
       ? options.filter((c) => c.name.toLowerCase().includes(q))
       : options;
-    return [{ id: "", name: "No connection" }, ...list];
+    return [{ id: "", name: "No connection", avatar_url: null }, ...list];
   }, [options, query]);
+
+  const renderAvatar = (item: MiniConnection) => {
+    if (!item.id) {
+      return (
+        <span className="w-5 h-5 rounded-full border border-border/60 text-muted-foreground text-[10px] flex items-center justify-center shrink-0">
+          —
+        </span>
+      );
+    }
+    const showImg = Boolean(item.avatar_url && !brokenAvatars[item.id]);
+    if (showImg) {
+      return (
+        <img
+          src={item.avatar_url!}
+          alt={item.name}
+          onError={() =>
+            setBrokenAvatars((prev) => ({ ...prev, [item.id]: true }))
+          }
+          className="w-5 h-5 rounded-full object-cover border border-[#ec4899]/40 shrink-0"
+        />
+      );
+    }
+    return (
+      <span className="w-5 h-5 rounded-full bg-[#ec4899]/20 text-[#ec4899] border border-[#ec4899]/30 text-[10px] font-bold flex items-center justify-center shrink-0">
+        {item.name.slice(0, 2).toUpperCase()}
+      </span>
+    );
+  };
 
   useEffect(() => {
     if (!open) {
@@ -105,8 +134,11 @@ export const ThemedConnectionPicker: React.FC<ThemedConnectionPickerProps> = ({
             : "border-border/50 bg-background/80 text-muted-foreground hover:text-foreground hover:border-[#ec4899]/40"
         }`}
       >
-        <span className="truncate font-medium">
-          {selected ? selected.name : "No connection"}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {selected && renderAvatar(selected)}
+          <span className="truncate font-medium">
+            {selected ? selected.name : "No connection"}
+          </span>
         </span>
         <svg
           className={`w-3.5 h-3.5 shrink-0 text-[#ec4899] transition-transform duration-200 ${
@@ -177,15 +209,7 @@ export const ThemedConnectionPicker: React.FC<ThemedConnectionPickerProps> = ({
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        {item.id ? (
-                          <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#ec4899] to-[#9333ea] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                            {item.name.charAt(0).toUpperCase()}
-                          </span>
-                        ) : (
-                          <span className="w-5 h-5 rounded-full border border-border/60 text-muted-foreground text-[10px] flex items-center justify-center shrink-0">
-                            —
-                          </span>
-                        )}
+                        {renderAvatar(item)}
                         <span className="truncate">{item.name}</span>
                       </span>
                       {isSelected && (
